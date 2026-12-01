@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b0d14" id="themeColorMeta">
   <title>Web Research Agent</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=14">
   <script>
     (function () {
       try {
@@ -19,9 +20,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=10">
+  <link rel="stylesheet" href="/static/style.css?v=14">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -31,12 +33,7 @@
     <div class="sidebar-top">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7"></circle>
-            <path d="m20 20-3.5-3.5"></path>
-            <path d="M11 8v6"></path>
-            <path d="M8 11h6"></path>
-          </svg>
+          <img src="/static/logo.svg?v=14" alt="" class="brand-logo">
         </div>
         <span>Web Research Agent</span>
       </div>
@@ -49,7 +46,11 @@
     <div class="sidebar-section">
       <div class="sidebar-section-header">
         <span class="sidebar-label">RECENT SESSIONS</span>
-        <button type="button" class="clear-history-btn hidden" id="clearHistoryBtn" title="Clear local history">Clear</button>
+        <button type="button" class="clear-history-btn hidden" id="clearHistoryBtn" title="Clear all saved history">Clear</button>
+      </div>
+      <div class="history-search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="historySearchInput" placeholder="Search history..." autocomplete="off">
       </div>
       <div class="history-list" id="historyList">
         <div class="history-empty">Your completed research sessions will appear here.</div>
@@ -58,11 +59,15 @@
     </div>
 
     <div class="sidebar-bottom">
+      <button type="button" class="sync-key-btn" id="syncKeyBtn" title="Sync history across devices">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span>Cross-Device Sync Key</span>
+      </button>
       <div class="model-status">
         <span class="status-dot"></span>
-        <span>Gemini AI · Tavily Search</span>
+        <span>Live Web Search · Synthesis Engine</span>
       </div>
-      <div class="sidebar-footer">Web Research Agent · v2.2</div>
+      <div class="sidebar-footer">Web Research Agent · v2.4</div>
     </div>
   </aside>
 
@@ -166,8 +171,11 @@
         </div>
 
         <div class="suggestions">
-          <span class="suggestions-label">TRY AN EXAMPLE</span>
-          <div class="suggestion-grid">
+          <div class="suggestions-header">
+            <span class="suggestions-label">TRY AN EXAMPLE</span>
+            <button type="button" class="shuffle-suggestions-btn" id="shuffleSuggestionsBtn" title="Show different examples">↻ Shuffle</button>
+          </div>
+          <div class="suggestion-grid" id="suggestionGrid">
             <button type="button" class="suggestion">AI market trends and startup ecosystem in India 2025–2026</button>
             <button type="button" class="suggestion">Top smartphones under ₹50,000 in India with full spec comparison</button>
             <button type="button" class="suggestion">Current state of solid-state EV batteries and commercialization timeline</button>
@@ -300,6 +308,10 @@
                   <span class="toolbar-stats" id="toolbarStats"></span>
                 </div>
                 <div class="toolbar-actions">
+                  <button type="button" class="action-btn" id="shareReportBtn" title="Copy shareable read-only link">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                    <span>Share</span>
+                  </button>
                   <button type="button" class="action-btn" id="copyMarkdownBtn" title="Copy Markdown to clipboard">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                     <span>Copy</span>
@@ -358,6 +370,38 @@
           </div>
         </div>
       </section>
+
+      <footer class="site-footer" id="siteFooter">
+        <div class="footer-dev">
+          <span class="footer-dev-badge">Developer</span>
+          <div class="footer-dev-text">
+            <strong>Shubham Kumar</strong>
+            <span>AI/ML Engineer</span>
+          </div>
+        </div>
+        <div class="footer-links" aria-label="Developer social links">
+          <a href="https://github.com/ShubhamAIML" target="_blank" rel="noopener noreferrer" class="social-link" title="GitHub">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+            </svg>
+            <span>GitHub</span>
+          </a>
+          <a href="https://www.linkedin.com/in/shubham-kumar-016b6816b/" target="_blank" rel="noopener noreferrer" class="social-link" title="LinkedIn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z"/>
+            </svg>
+            <span>LinkedIn</span>
+          </a>
+          <a href="https://www.instagram.com/shubham.kumar.shiv?hvrq=MW5tYzN2aDNhODhzeA==" target="_blank" rel="noopener noreferrer" class="social-link" title="Instagram">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5"/>
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/>
+            </svg>
+            <span>Instagram</span>
+          </a>
+        </div>
+      </footer>
     </section>
 
     <button type="button" class="scroll-top-btn hidden" id="scrollTopBtn" aria-label="Scroll to top" title="Scroll to top">
@@ -366,7 +410,39 @@
   </main>
 </div>
 
+<div class="modal-backdrop hidden" id="syncModal" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3 id="syncModalTitle">Cross-Device Sync Key</h3>
+      <button type="button" class="modal-close-btn" id="closeSyncModalBtn" aria-label="Close">×</button>
+    </div>
+    <p class="modal-desc">Use the same Sync Key on your laptop and phone to access your saved Neon research history across devices.</p>
+    <div class="modal-input-row">
+      <input type="text" id="syncKeyInput" maxlength="64" placeholder="Enter or paste a Sync Key...">
+      <button type="button" class="action-btn" id="copySyncKeyBtn">Copy</button>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="action-btn" id="resetSyncKeyBtn">New Random Key</button>
+      <button type="button" class="start-btn" id="saveSyncKeyBtn">Apply Sync Key</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop hidden" id="confirmDeleteModal" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteTitle">
+  <div class="modal-card modal-card-sm">
+    <div class="modal-header">
+      <h3 id="confirmDeleteTitle">Delete Research</h3>
+      <button type="button" class="modal-close-btn" id="closeConfirmDeleteBtn" aria-label="Close">×</button>
+    </div>
+    <p class="modal-desc" id="confirmDeleteDesc">Are you sure you want to delete this item? This action cannot be undone.</p>
+    <div class="modal-actions">
+      <button type="button" class="action-btn" id="cancelDeleteBtn">Cancel</button>
+      <button type="button" class="danger-btn" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=9"></script>
+<script src="/static/app.js?v=14"></script>
 </body>
 </html>

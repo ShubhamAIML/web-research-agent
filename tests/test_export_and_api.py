@@ -12,14 +12,19 @@ from app.main import (
     cancel_research,
     config_check,
     delete_history,
+    delete_history_item,
     export_report,
     get_history,
     get_history_item,
+    get_public_report,
     health,
     home,
     jobs,
+    research_limiter,
+    shared_report_page,
 )
 from app.models import ExportRequest, ExportSourceItem
+from app.rate_limit import SlidingWindowRateLimiter
 
 SAMPLE_MD = """# Executive Summary
 
@@ -118,6 +123,17 @@ def test_api_endpoints():
     assert "scrollTopBtn" in html_text
     assert "loadMoreHistoryBtn" in html_text
     assert "sessionSkeleton" in html_text
+    assert "siteFooter" in html_text
+    assert "Shubham Kumar" in html_text
+    assert "shuffleSuggestionsBtn" in html_text
+    assert "historySearchInput" in html_text
+    assert "syncKeyBtn" in html_text
+    assert "shareReportBtn" in html_text
+    assert "reportToc" not in html_text
+    assert "confirmDeleteModal" in html_text
+    assert "logo.svg" in html_text
+    assert "mermaid" in html_text
+    assert "Gemini AI" not in html_text
     assert "threadBottomBar" not in html_text
     assert "sourceStripWrap" not in html_text
     assert 'data-depth="quick"' in html_text
@@ -127,8 +143,15 @@ def test_api_endpoints():
     cfg = _run(config_check())
     assert cfg["model"] == "gemini-flash-lite-latest"
     assert cfg["max_history"] == MAX_HISTORY_ITEMS == 100
+    assert cfg["rate_limit"]["max_requests"] == 5
     assert "database" in cfg
     assert "configured" in cfg
+
+    shared_html = _run(shared_report_page("5260c990-abd3-4a3b-aafd-39e9cc5303ea"))
+    assert shared_html.path.name == "index.html"
+    with pytest.raises(HTTPException) as bad_share:
+        _run(shared_report_page("not-a-uuid"))
+    assert bad_share.value.status_code == 400
 
     with pytest.raises(HTTPException) as exc_info:
         _run(cancel_research("missing-job"))
@@ -209,36 +232,76 @@ def test_db_helpers_and_history_endpoints(monkeypatch):
     assert res_local["items"] == []
     assert res_local["has_more"] is False
 
-    async def fake_list_sessions(client_id, limit=20, offset=0):
+    async def fake_list_sessions(client_id, limit=20, offset=0, query=None):
+        all_items = [{"id": f"id-{i}", "topic": f"Topic {i}"} for i in range(35)]
+        if query:
+            all_items = [x for x in all_items if query.lower() in x["topic"].lower()]
+        sliced = all_items[offset:offset + limit]
         return {
             "storage": "neon",
-            "items": [{"id": f"id-{i}", "topic": f"Topic {i}"} for i in range(offset, offset + limit)],
-            "has_more": offset + limit < 35,
+            "items": sliced,
+            "has_more": offset + limit < len(all_items),
             "limit": limit,
             "offset": offset,
         }
 
     async def fake_get_session(session_id, client_id=None):
-        return {"id": session_id, "topic": "Mocked Topic", "report": "# Hi"}
+        return {"id": session_id, "topic": "Mocked Topic", "report": "# Hi", "sources": []}
 
     async def fake_clear_sessions(client_id):
         return 3
+
+    async def fake_delete_session(session_id, client_id):
+        return session_id == "5260c990-abd3-4a3b-aafd-39e9cc5303ea"
 
     import app.main as main_mod
     monkeypatch.setattr(main_mod, "list_sessions", fake_list_sessions)
     monkeypatch.setattr(main_mod, "get_session", fake_get_session)
     monkeypatch.setattr(main_mod, "clear_sessions", fake_clear_sessions)
+    monkeypatch.setattr(main_mod, "delete_session", fake_delete_session)
 
-    page1 = _run(get_history(limit=20, offset=0, x_client_id="user1"))
+    page1 = _run(get_history(limit=20, offset=0, q=None, x_client_id="user1"))
     assert len(page1["items"]) == 20
     assert page1["has_more"] is True
 
-    page2 = _run(get_history(limit=10, offset=20, x_client_id="user1"))
+    page2 = _run(get_history(limit=10, offset=20, q=None, x_client_id="user1"))
     assert len(page2["items"]) == 10
     assert page2["has_more"] is True
+
+    filtered = _run(get_history(limit=20, offset=0, q="Topic 10", x_client_id="user1"))
+    assert len(filtered["items"]) == 1
+    assert filtered["items"][0]["topic"] == "Topic 10"
 
     detail = _run(get_history_item("5260c990-abd3-4a3b-aafd-39e9cc5303ea", x_client_id="user1"))
     assert detail["topic"] == "Mocked Topic"
 
+    public_doc = _run(get_public_report("5260c990-abd3-4a3b-aafd-39e9cc5303ea"))
+    assert public_doc["topic"] == "Mocked Topic"
+
+    deleted_one = _run(delete_history_item("5260c990-abd3-4a3b-aafd-39e9cc5303ea", x_client_id="user1"))
+    assert deleted_one["deleted"] is True
+
+    with pytest.raises(HTTPException) as missing_del:
+        _run(delete_history_item("00000000-0000-0000-0000-000000000000", x_client_id="user1"))
+    assert missing_del.value.status_code == 404
+
     cleared = _run(delete_history(x_client_id="user1"))
     assert cleared == {"deleted": 3}
+
+
+def test_rate_limiter_limit_five():
+    limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600)
+    for idx in range(5):
+        allowed, remaining, retry = limiter.check_and_record("1.2.3.4")
+        assert allowed is True
+        assert remaining == 4 - idx
+        assert retry == 0
+    allowed, remaining, retry = limiter.check_and_record("1.2.3.4")
+    assert allowed is False
+    assert remaining == 0
+    assert retry > 0
+    # Different IP still allowed
+    other_ok, other_rem, _ = limiter.check_and_record("5.6.7.8")
+    assert other_ok is True
+    assert other_rem == 4
+    assert research_limiter.max_requests == 5

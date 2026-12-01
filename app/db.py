@@ -159,21 +159,37 @@ async def save_session(record: dict[str, Any]) -> bool:
         return False
 
 
-def _list_sessions_sync(client_id: str, limit: int, offset: int) -> dict[str, Any]:
+def _list_sessions_sync(
+    client_id: str, limit: int, offset: int, query: str | None = None
+) -> dict[str, Any]:
     _ensure_schema_sync()
     cid = normalize_client_id(client_id)
+    cleaned_query = (query or "").strip()
     with _connect() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT id::text, topic, depth, duration_seconds, source_count, query_count, created_at
-                FROM research_history
-                WHERE client_id = %s
-                ORDER BY created_at DESC
-                LIMIT %s OFFSET %s
-                """,
-                (cid, limit + 1, offset),
-            )
+            if cleaned_query:
+                pattern = f"%{cleaned_query}%"
+                cur.execute(
+                    """
+                    SELECT id::text, topic, depth, duration_seconds, source_count, query_count, created_at
+                    FROM research_history
+                    WHERE client_id = %s AND topic ILIKE %s
+                    ORDER BY created_at DESC
+                    LIMIT %s OFFSET %s
+                    """,
+                    (cid, pattern, limit + 1, offset),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT id::text, topic, depth, duration_seconds, source_count, query_count, created_at
+                    FROM research_history
+                    WHERE client_id = %s
+                    ORDER BY created_at DESC
+                    LIMIT %s OFFSET %s
+                    """,
+                    (cid, limit + 1, offset),
+                )
             rows = cur.fetchall()
 
     has_more = len(rows) > limit
@@ -197,7 +213,9 @@ def _list_sessions_sync(client_id: str, limit: int, offset: int) -> dict[str, An
     }
 
 
-async def list_sessions(client_id: str, limit: int = 20, offset: int = 0) -> dict[str, Any]:
+async def list_sessions(
+    client_id: str, limit: int = 20, offset: int = 0, query: str | None = None
+) -> dict[str, Any]:
     if not is_db_configured():
         return {
             "storage": "local",
@@ -206,7 +224,7 @@ async def list_sessions(client_id: str, limit: int = 20, offset: int = 0) -> dic
             "limit": limit,
             "offset": offset,
         }
-    return await asyncio.to_thread(_list_sessions_sync, client_id, limit, offset)
+    return await asyncio.to_thread(_list_sessions_sync, client_id, limit, offset, query)
 
 
 def _get_session_sync(session_id: str, client_id: str | None) -> dict[str, Any] | None:
@@ -273,3 +291,23 @@ async def clear_sessions(client_id: str) -> int:
     if not is_db_configured():
         return 0
     return await asyncio.to_thread(_clear_sessions_sync, client_id)
+
+
+def _delete_session_sync(session_id: str, client_id: str) -> bool:
+    _ensure_schema_sync()
+    cid = normalize_client_id(client_id)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM research_history WHERE id = %s::uuid AND client_id = %s",
+                (session_id, cid),
+            )
+            deleted = (cur.rowcount or 0) > 0
+        conn.commit()
+    return deleted
+
+
+async def delete_session(session_id: str, client_id: str) -> bool:
+    if not is_db_configured():
+        return False
+    return await asyncio.to_thread(_delete_session_sync, session_id, client_id)

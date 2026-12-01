@@ -412,6 +412,7 @@ Include:
 
 Use subtle numeric citations like [1] or [1, 2] for claims. Only use supplied evidence.
 Do not fabricate facts, source details or statistics. State limitations clearly.
+When a workflow, system architecture, timeline, or decision comparison would be clearer visually, include at most one concise ```mermaid diagram (flowchart TD, flowchart LR, or sequenceDiagram) using quoted node labels like A["Label"]; never invent numbers or facts in diagrams.
 """
         return await self.generate_with_thoughts(
             prompt,

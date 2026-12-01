@@ -19,6 +19,10 @@ services:
         value: gemini-flash-lite-latest
       - key: MAX_HISTORY_ITEMS
         value: 100
+      - key: RATE_LIMIT_MAX_REQUESTS
+        value: 5
+      - key: RATE_LIMIT_WINDOW_SECONDS
+        value: 3600
       - key: MAX_SEARCHES
         value: 8
       - key: MAX_SOURCES
