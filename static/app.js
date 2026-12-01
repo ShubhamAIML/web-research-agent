@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 
 const HISTORY_STORAGE_KEY = "researchai_sessions_v2";
+const ACTIVE_SESSION_STORAGE_KEY = "researchai_active_session_v1";
 const CLIENT_ID_STORAGE_KEY = "researchai_client_id";
 const THEME_STORAGE_KEY = "researchai_theme";
 const MAX_HISTORY_ITEMS = 100;
@@ -998,6 +999,79 @@ function saveLocalHistory(session) {
   }
 }
 
+function getActiveSessionSnapshot() {
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function setActiveSessionSnapshot(sessionOrNull) {
+  try {
+    if (!sessionOrNull || !sessionOrNull.id) {
+      sessionStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      ACTIVE_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        id: sessionOrNull.id,
+        topic: sessionOrNull.topic || "Saved Research",
+        depth: sessionOrNull.depth || "standard",
+        durationSeconds: sessionOrNull.durationSeconds || 0
+      })
+    );
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+function renderHistoryLoadingSkeleton() {
+  const list = $("historyList");
+  const clearBtn = $("clearHistoryBtn");
+  const loadBtn = $("loadMoreHistoryBtn");
+  if (!list) return;
+  if (clearBtn) clearBtn.classList.add("hidden");
+  if (loadBtn) loadBtn.classList.add("hidden");
+
+  const widths = [
+    ["88%", "58%"],
+    ["74%", "50%"],
+    ["92%", "64%"],
+    ["68%", "46%"],
+    ["84%", "55%"],
+    ["78%", "52%"]
+  ];
+
+  list.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "history-skeleton-list";
+  wrap.setAttribute("aria-busy", "true");
+  wrap.setAttribute("aria-label", "Loading research history");
+
+  widths.forEach(([wTitle, wSub]) => {
+    const card = document.createElement("div");
+    card.className = "history-skeleton-item";
+
+    const line1 = document.createElement("div");
+    line1.className = "skeleton-line";
+    line1.style.width = wTitle;
+
+    const line2 = document.createElement("div");
+    line2.className = "skeleton-line sub";
+    line2.style.width = wSub;
+
+    card.append(line1, line2);
+    wrap.append(card);
+  });
+
+  list.append(wrap);
+}
+
 function updateLoadMoreVisibility() {
   const btn = $("loadMoreHistoryBtn");
   const list = $("historyList");
@@ -1015,6 +1089,9 @@ function updateLoadMoreVisibility() {
 async function deleteSingleHistoryItem(itemId) {
   historyState.items = historyState.items.filter(item => item.id !== itemId);
   historyState.cache.delete(itemId);
+  if (currentSession?.id === itemId || getActiveSessionSnapshot()?.id === itemId) {
+    setActiveSessionSnapshot(null);
+  }
   const local = loadLocalHistory().filter(item => item.id !== itemId);
   try {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(local));
@@ -1038,6 +1115,10 @@ async function deleteSingleHistoryItem(itemId) {
 
 function renderHistorySidebar(activeId = historyState.activeId) {
   historyState.activeId = activeId;
+  if (historyState.loading && !historyState.items.length) {
+    renderHistoryLoadingSkeleton();
+    return;
+  }
   const list = $("historyList");
   const clearBtn = $("clearHistoryBtn");
   const items = historyState.items;
@@ -1116,6 +1197,10 @@ function renderHistorySidebar(activeId = historyState.activeId) {
 async function fetchHistoryPage(reset = false) {
   if (historyState.loading) return;
   historyState.loading = true;
+  if (reset) {
+    historyState.items = [];
+    renderHistoryLoadingSkeleton();
+  }
   const loadBtn = $("loadMoreHistoryBtn");
   if (loadBtn) {
     loadBtn.disabled = true;
@@ -1147,6 +1232,7 @@ async function fetchHistoryPage(reset = false) {
         });
       }
       historyState.hasMore = Boolean(data.has_more);
+      historyState.loading = false;
       renderHistorySidebar(historyState.activeId);
       return;
     }
@@ -1212,7 +1298,8 @@ function showSessionLoadingState(summaryItem) {
   setProgress(100);
 }
 
-async function openHistorySession(summaryItem) {
+async function openHistorySession(summaryItem, options = {}) {
+  const { fromRefreshRestore = false } = options;
   if (historyState.cache.has(summaryItem.id)) {
     historyState.loadingSessionId = null;
     $("sessionSkeleton").classList.add("hidden");
@@ -1227,6 +1314,7 @@ async function openHistorySession(summaryItem) {
     return;
   }
 
+  setActiveSessionSnapshot(summaryItem);
   const token = ++historyState.loadToken;
   historyState.loadingSessionId = summaryItem.id;
   renderHistorySidebar(summaryItem.id);
@@ -1236,7 +1324,11 @@ async function openHistorySession(summaryItem) {
     const res = await fetch(`/api/history/${encodeURIComponent(summaryItem.id)}`, {
       headers: apiHeaders()
     });
-    if (!res.ok) throw new Error("Could not load research session");
+    if (!res.ok) {
+      const err = new Error(res.status === 404 ? "Saved session not found" : "Could not load research session");
+      err.status = res.status;
+      throw err;
+    }
     const full = await res.json();
     if (token !== historyState.loadToken) return;
     historyState.loadingSessionId = null;
@@ -1247,6 +1339,11 @@ async function openHistorySession(summaryItem) {
     if (token !== historyState.loadToken) return;
     historyState.loadingSessionId = null;
     $("sessionSkeleton").classList.add("hidden");
+    if (fromRefreshRestore && err?.status === 404) {
+      setActiveSessionSnapshot(null);
+      resetToHome();
+      return;
+    }
     renderHistorySidebar(summaryItem.id);
     const statusEl = $("sessionStatus");
     statusEl.textContent = "LOAD FAILED";
@@ -1276,6 +1373,7 @@ function saveSessionToHistory(session) {
   if (!session.persisted) {
     saveLocalHistory(session);
   }
+  setActiveSessionSnapshot(session);
   renderHistorySidebar(session.id);
 }
 
@@ -1287,6 +1385,7 @@ function restoreSession(session) {
   stopElapsedTimer(session.durationSeconds || 0);
 
   currentSession = session;
+  setActiveSessionSnapshot(session);
   $("sessionSkeleton").classList.add("hidden");
   $("thinkingAccordion").classList.remove("hidden");
   $("hero").classList.add("hidden");
@@ -1534,6 +1633,7 @@ async function startResearch(overrideTopic = null) {
   historyState.loadToken++;
   streamingMarkdown = "";
   currentJobId = null;
+  setActiveSessionSnapshot(null);
   currentSession = {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
     topic,
@@ -1781,6 +1881,7 @@ function resetToHome() {
   historyState.loadingSessionId = null;
   historyState.loadToken++;
   currentSession = null;
+  setActiveSessionSnapshot(null);
   if (window.location.pathname.startsWith("/report/")) {
     window.history.replaceState({}, "", "/");
   }
@@ -1888,6 +1989,7 @@ $("clearHistoryBtn").addEventListener("click", () => {
     confirmLabel: "Clear All",
     onConfirm: async () => {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
+      setActiveSessionSnapshot(null);
       historyState.items = [];
       historyState.hasMore = false;
       historyState.cache.clear();
@@ -2007,6 +2109,9 @@ $("saveSyncKeyBtn")?.addEventListener("click", async () => {
   }
 
   if (!shouldMerge) {
+    if (previousKey !== nextKey) {
+      setActiveSessionSnapshot(null);
+    }
     try {
       localStorage.removeItem(HISTORY_STORAGE_KEY);
     } catch {
@@ -2108,4 +2213,15 @@ autoResizeTextarea();
 const sharedMatch = window.location.pathname.match(/^\/report\/([0-9a-fA-F-]{36})\/?$/);
 if (sharedMatch) {
   loadSharedReport(sharedMatch[1]);
+} else {
+  const savedActive = getActiveSessionSnapshot();
+  if (savedActive?.id) {
+    const localMatch = loadLocalHistory().find(item => item.id === savedActive.id);
+    if (localMatch && localMatch.report) {
+      historyState.cache.set(localMatch.id, localMatch);
+      restoreSession(localMatch);
+    } else {
+      openHistorySession(savedActive, { fromRefreshRestore: true });
+    }
+  }
 }
