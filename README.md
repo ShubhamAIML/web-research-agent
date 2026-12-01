@@ -1,6 +1,6 @@
 # Web Research Agent
 
-An AI-powered deep web research assistant built with **FastAPI**, **Google Gemini**, **Tavily Search**, and **Neon PostgreSQL**. It plans research questions, searches the live web concurrently, fills evidence gaps adaptively, streams both its reasoning trace and final report in real time over Server-Sent Events (SSE), and exports citation-backed reports to **PDF**, **Word (`.docx`)**, **Markdown**, **HTML**, and **Plain Text**.
+An AI-powered deep web research assistant built with **FastAPI**, **Google Gemini**, **Tavily Search**, and **Neon PostgreSQL**. It plans research questions, searches the live web concurrently, fills evidence gaps adaptively, streams both its reasoning trace and final report (with rich tables and **Mermaid diagrams**) in real time over Server-Sent Events (SSE), syncs and merges research history across devices, and exports citation-backed reports to **PDF**, **Word (`.docx`)**, **Markdown**, **HTML**, and **Plain Text**.
 
 ---
 
@@ -9,21 +9,42 @@ An AI-powered deep web research assistant built with **FastAPI**, **Google Gemin
 - **Claude / ChatGPT-Style Expandable Thinking Trace**
   - Auto-expands during active research to show a 5-stage progress stepper (`Plan → Search → Read → Analyze → Write`), live streamed Gemini thought summaries (`thought_delta`), planned research questions, executed search queries, discovered source domains, and synthesis highlights.
   - Collapses into a clean summary pill (`Thought for Xs · N searches · M sources`) once complete—click anytime to expand or collapse.
-- **Live Token-by-Token Report Streaming**
-  - Streams the final structured Markdown report incrementally (`report_delta`) with responsive tables, code blocks, and subtle clickable superscript citation pills (`¹`, `²`) linked to the right-hand **Citations & Sources** sidebar.
+- **Live Token-by-Token Report Streaming & Interactive Mermaid Diagrams**
+  - Streams structured Markdown reports incrementally (`report_delta`) with responsive tables, code blocks, rendered **Mermaid diagrams** (theme-aware dark/light styling with preserved labels), and clickable superscript citation pills linked to the right-hand **Citations & Sources** sidebar.
 - **Concurrent & Adaptive Gap-Driven Search**
   - Runs planned Tavily web searches concurrently (`asyncio.Semaphore(3)`) and, in `Standard` and `Deep` modes, performs an adaptive gap-check (`identify_gaps`) to run targeted follow-up searches if key research questions lack coverage.
-- **Depth & Source Quality Controls**
-  - **Quick** (up to 3 searches), **Standard** (up to 5 searches), and **Deep** (up to 8 searches) modes.
+- **Depth, Filters & Randomized Inspiration Prompts**
+  - **Quick** (up to 3 searches), **Standard** (up to 5 searches), and **Deep** (up to 8 searches) modes aligned on a single responsive composer row on desktop and mobile.
   - Optional **Filters** drawer for recency (`day`, `week`, `month`, `year`), `include_domains`, and `exclude_domains`.
+  - **105 randomized example topics** on the home screen with a **Shuffle** button.
   - Live **Stop** button (`POST /api/research/{job_id}/cancel`) to cancel an active run cleanly.
+- **Cross-Device Sync Key & Union History Merge**
+  - Each browser automatically generates a unique `Sync Key` (`X-Client-Id`) saved in `localStorage` and synced to Neon PostgreSQL—reopening the same browser keeps your key and history intact.
+  - Built-in **Cross-Device Sync Key** modal + **`i` info guide** explaining key behavior, multi-device union merge (`POST /api/history/merge`), repeat-topic preservation, and key rotation.
+  - When applying a Sync Key from another device with **Merge** enabled (default), both devices' histories are **combined (union)** without losing existing sessions—even duplicate topics from separate runs remain preserved individually with timestamps.
+- **History Search, Delete Confirmation & Shareable Links**
+  - Real-time sidebar history search (`?q=...`), lazy pagination (**20** initially + **Load 10 more** up to **100** sessions per Sync Key), skeleton loaders, and an in-app confirmation modal before deleting a session or clearing history.
+  - Generate public read-only **Shareable Report Links** (`/report/{report_id}`) for saved reports.
 - **Multi-Format Report Export**
-  - Export finished reports via `POST /api/export` or `GET /api/reports/{report_id}?format=...` as **PDF** (`.pdf`), **Word Document** (`.docx`), **Markdown** (`.md`), **Standalone HTML** (`.html`), **Plain Text** (`.txt`), or **Print / Browser Save PDF**, with subtle superscript numeric citations.
-- **Persistent Neon PostgreSQL History (Up to 100 Sessions)**
-  - Automatically initializes `research_history` in Neon PostgreSQL, isolates sessions per browser via `X-Client-Id`, caps storage at the latest **100** sessions per client, and loads **20** initially in the sidebar with scroll-triggered **Load 10 more** pagination and skeleton loading states.
-  - Gracefully falls back to browser `localStorage` when `DATABASE_URL` is not configured.
-- **Dark & Light Mode + Modern UI**
-  - Persistent Dark/Light theme switcher, minimal hover-reveal scrollbars, scroll-to-top button, and responsive mobile sidebar drawer.
+  - Export finished reports via `POST /api/export` or `GET /api/reports/{report_id}?format=...` as **PDF** (`.pdf`), **Word Document** (`.docx`), **Markdown** (`.md`), **Standalone HTML** (`.html`), **Plain Text** (`.txt`), or **Print / Browser Save PDF**.
+- **Built-In Rate Limiting**
+  - Protects Gemini and Tavily quotas using a sliding-window IP rate limiter (`app/rate_limit.py`, default **5 research runs/hour**, configurable via environment variables).
+- **Dark & Light Mode + Custom Branding**
+  - Persistent Dark/Light theme switcher, custom vector app logo (`static/logo.svg`), minimal scrollbars, scroll-to-top button, mobile sidebar drawer, and responsive developer footer.
+
+---
+
+## How Cross-Device Sync Key Works
+
+Every browser instance receives its own random Sync Key (`researchai_client_id` in `localStorage`) on first visit:
+
+1. **Same Browser Persistence**: Reopening the same browser on the same site URL keeps your active Sync Key and automatically reloads your saved Neon PostgreSQL sessions.
+2. **When Keys Change**: Clearing browser site data, opening an Incognito/Private window, or switching browsers/domains creates a new key—save a copy of your Sync Key (`Cross-Device Sync Key → Copy`) to restore your history anytime.
+3. **Union Merge Across Devices**: Paste your Sync Key onto a second device (e.g., phone or laptop) and click **Apply Sync Key**. With **Merge this device's existing history** checked (default), sessions from both devices and offline browser storage are combined via `POST /api/history/merge`, while identical topics from different runs stay preserved separately by unique session ID and timestamp.
+4. **What `New Random Key` Does**:
+   - **With Merge checked**: Rotates your key by moving your existing history onto a fresh private key and detaching the old key (ideal if a shared key was exposed).
+   - **With Merge unchecked**: Opens a clean, blank workspace on a new key while leaving your previous history intact under the old key.
+5. **Retention Limit**: Up to the latest **100** sessions are retained per Sync Key (`MAX_HISTORY_ITEMS`).
 
 ---
 
@@ -32,11 +53,13 @@ An AI-powered deep web research assistant built with **FastAPI**, **Google Gemin
 ```mermaid
 flowchart LR
     UI["Browser UI (HTML / CSS / JS)"] -->|POST /api/research| API["FastAPI Backend"]
+    API -->|Sliding-Window Quota| Limiter["Rate Limiter (app/rate_limit.py)"]
     API -->|SSE stream: thinking, search, report_delta| UI
     API --> Agent["ResearchAgent (app/agent.py)"]
     Agent -->|Plan, Gap Check, Analyze, Stream Report| Gemini["Google Gemini API"]
     Agent -->|Concurrent Search & Extract| Tavily["Tavily Search API"]
     Agent -->|Persist latest 100 sessions| Neon["Neon PostgreSQL (app/db.py)"]
+    UI -->|POST /api/history/merge & /api/history| Neon
     UI -->|POST /api/export| Exporter["Document Exporter (app/export.py)"]
 ```
 
@@ -75,7 +98,7 @@ pip install -r requirements.txt
 
 ### 2. Configure Environment Variables
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` (or create `.env` in the project root):
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
@@ -83,12 +106,15 @@ TAVILY_API_KEY=your_tavily_api_key
 DATABASE_URL=postgresql://user:password@ep-xxxx.aws.neon.tech/neondb?sslmode=require
 
 GEMINI_MODEL=gemini-flash-lite-latest
+GEMINI_API_VERSION=v1beta
 MAX_SEARCHES=8
 MAX_SOURCES=20
 MAX_RESEARCH_ITERATIONS=2
 MAX_HISTORY_ITEMS=100
 MAX_CONTENT_LENGTH=12000
 REQUEST_TIMEOUT=30
+RATE_LIMIT_MAX_REQUESTS=5
+RATE_LIMIT_WINDOW_SECONDS=3600
 ```
 
 ### 3. Run Locally
@@ -98,7 +124,7 @@ uvicorn app.main:app --reload
 ```
 
 Open `http://127.0.0.1:8000` in your browser.  
-You can verify active configuration and database mode at `http://127.0.0.1:8000/api/config-check`.
+Verify active configuration, rate limits, and database mode at `http://127.0.0.1:8000/api/config-check`.
 
 ---
 
@@ -134,14 +160,18 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 | Method & Path | Description |
 |---|---|
 | `GET /` | Serves the Web Research Agent single-page UI |
+| `GET /report/{report_id}` | Opens the UI directly to a shared read-only report |
 | `GET /health` | Health check (`{"status": "healthy"}`) |
-| `GET /api/config-check` | Returns active model, DB mode (`neon` / `local`), and missing keys |
-| `POST /api/research` | Starts a background research job with depth & search filters |
+| `GET /api/config-check` | Returns active model, DB mode (`neon` / `local`), rate limits, and missing keys |
+| `POST /api/research` | Starts a background research job with depth, filters & rate-limit enforcement |
 | `GET /api/research/{job_id}/events` | SSE stream for thinking steps, search updates, and report deltas |
 | `POST /api/research/{job_id}/cancel` | Cancels an active research job |
-| `GET /api/history` | Paginated research history (`limit`, `offset`) scoped by `X-Client-Id` |
+| `GET /api/history` | Paginated & searchable research history (`limit`, `offset`, `q`) scoped by `X-Client-Id` |
 | `GET /api/history/{session_id}` | Fetches full saved report, thinking trace, and sources |
+| `POST /api/history/merge` | Unions history from `source_client_id` & `local_sessions` into the target `X-Client-Id` |
+| `DELETE /api/history/{session_id}` | Deletes a single saved history session for the current `X-Client-Id` |
 | `DELETE /api/history` | Clears saved history for the current `X-Client-Id` |
+| `GET /api/public/reports/{report_id}` | Public read-only JSON payload for shared report links |
 | `POST /api/export` | Exports any report payload to `pdf`, `docx`, `md`, `html`, or `txt` |
 | `GET /api/reports/{report_id}` | Downloads a saved report (`?format=md\|pdf\|docx\|doc\|html\|txt`) |
 
@@ -155,19 +185,22 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 | `TAVILY_API_KEY` | — | Tavily Search API key (required) |
 | `DATABASE_URL` | `""` | Neon / PostgreSQL connection string for persistent history |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model identifier |
+| `GEMINI_API_VERSION` | `v1beta` | Gemini API version passed to `google-genai` |
 | `MAX_SEARCHES` | `6` (`8` in `render.yaml`) | Maximum web searches per research run |
 | `MAX_SOURCES` | `15` (`20` in `render.yaml`) | Maximum collected sources per run |
 | `MAX_RESEARCH_ITERATIONS` | `2` | Enables adaptive gap-check search wave when `> 1` |
 | `MAX_HISTORY_ITEMS` | `100` | Maximum stored sessions retained per `client_id` |
 | `MAX_CONTENT_LENGTH` | `9000` (`12000` in `render.yaml`) | Maximum characters retained per extracted source |
 | `REQUEST_TIMEOUT` | `45` (`30` in `render.yaml`) | Timeout in seconds per external API call |
+| `RATE_LIMIT_MAX_REQUESTS` | `5` | Maximum research runs per IP within `RATE_LIMIT_WINDOW_SECONDS` |
+| `RATE_LIMIT_WINDOW_SECONDS` | `3600` | Rate-limiter sliding window duration in seconds (default 1 hour) |
 
 ---
 
 ## Running Tests
 
 ```bash
-pytest -v
+python -m pytest -v
 ```
 
 ---
@@ -178,20 +211,23 @@ pytest -v
 web-research-agent/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py          # FastAPI routes, SSE stream, cancel & history endpoints
+│   ├── main.py          # FastAPI routes, SSE stream, merge/history/share & rate limits
 │   ├── agent.py         # Planning, concurrent/adaptive search, analysis, streaming
-│   ├── db.py            # Neon PostgreSQL schema, persistence & 100-item retention
+│   ├── db.py            # Neon PostgreSQL schema, union merge & 100-item retention
 │   ├── export.py        # PDF, DOCX, Markdown, HTML, and TXT document exporter
-│   ├── models.py        # Pydantic request & filter validation models
+│   ├── models.py        # Pydantic request, merge & filter validation models
+│   ├── rate_limit.py    # Sliding-window per-IP rate limiter
 │   └── config.py        # Environment loading and configuration validation
 ├── static/
-│   ├── index.html       # Chat workspace, expandable thinking, filters & export UI
-│   ├── style.css        # Dark/Light themes, skeleton loaders & print styles
-│   └── app.js           # SSE client, pagination, live streaming & export actions
+│   ├── index.html       # Chat workspace, sync/info/delete modals, filters & footer UI
+│   ├── style.css        # Dark/Light themes, responsive mobile layout & print styles
+│   ├── app.js           # SSE client, Mermaid fix, sync merge, history & export actions
+│   └── logo.svg         # Custom vector app logo & favicon
 ├── reports/             # Local Markdown report fallback directory
 ├── tests/
 │   ├── test_models.py
 │   └── test_export_and_api.py
+├── .env.example
 ├── render.yaml
 ├── requirements.txt
 ├── .gitignore

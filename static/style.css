@@ -77,13 +77,18 @@
   padding: 0;
 }
 
-html, body {
+html {
   height: 100%;
+  background-color: var(--bg);
 }
 
 body {
+  min-height: 100%;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(circle at 50% -10%, var(--bg-glow), transparent 55%), var(--bg);
+  background-color: var(--bg);
+  background-image: radial-gradient(circle at 50% -10%, var(--bg-glow), transparent 55%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -106,6 +111,7 @@ button {
 .app {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -435,8 +441,15 @@ button {
   gap: 6px;
 }
 
+.sync-key-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
 .sync-key-btn {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -450,10 +463,35 @@ button {
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
+.sync-key-btn span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sync-key-btn:hover {
   border-color: var(--accent-border);
   background: var(--bg-soft);
   color: var(--text-strong);
+}
+
+.sync-info-btn {
+  width: 32px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-input-inner);
+  color: var(--muted);
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.sync-info-btn:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-light);
 }
 
 .model-status {
@@ -487,6 +525,7 @@ button {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
 }
 
 .topbar {
@@ -2523,6 +2562,42 @@ button {
 
 .modal-card-sm {
   max-width: 390px;
+}
+
+.modal-card-lg {
+  max-width: 520px;
+}
+
+.sync-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-info-item {
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg-input-inner);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.sync-info-item strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.sync-info-item ul {
+  margin: 5px 0 0 18px;
+}
+
+.sync-info-item li {
+  margin-bottom: 3px;
 }
 
 .modal-actions {

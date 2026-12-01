@@ -139,6 +139,8 @@ def test_api_endpoints():
     assert "reportToc" not in html_text
     assert "confirmDeleteModal" in html_text
     assert "mergeSyncHistoryCheckbox" in html_text
+    assert "syncInfoBtn" in html_text
+    assert "syncInfoModal" in html_text
     assert "logo.svg" in html_text
     assert "mermaid" in html_text
     assert "Gemini AI" not in html_text

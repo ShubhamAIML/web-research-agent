@@ -1542,6 +1542,15 @@ function closeSyncModal() {
   $("syncModal").classList.add("hidden");
 }
 
+function openSyncInfoModal() {
+  $("syncInfoModal")?.classList.remove("hidden");
+  $("ackSyncInfoBtn")?.focus();
+}
+
+function closeSyncInfoModal() {
+  $("syncInfoModal")?.classList.add("hidden");
+}
+
 async function loadSharedReport(reportId) {
   showSessionLoadingState({
     id: reportId,
@@ -1736,6 +1745,8 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!$("confirmDeleteModal")?.classList.contains("hidden")) {
     closeConfirmDeleteModal();
+  } else if (!$("syncInfoModal")?.classList.contains("hidden")) {
+    closeSyncInfoModal();
   } else if (!$("syncModal")?.classList.contains("hidden")) {
     closeSyncModal();
   }
@@ -1754,6 +1765,12 @@ $("syncKeyBtn")?.addEventListener("click", openSyncModal);
 $("closeSyncModalBtn")?.addEventListener("click", closeSyncModal);
 $("syncModal")?.addEventListener("click", e => {
   if (e.target.id === "syncModal") closeSyncModal();
+});
+$("syncInfoBtn")?.addEventListener("click", openSyncInfoModal);
+$("closeSyncInfoModalBtn")?.addEventListener("click", closeSyncInfoModal);
+$("ackSyncInfoBtn")?.addEventListener("click", closeSyncInfoModal);
+$("syncInfoModal")?.addEventListener("click", e => {
+  if (e.target.id === "syncInfoModal") closeSyncInfoModal();
 });
 $("copySyncKeyBtn")?.addEventListener("click", async () => {
   const val = $("syncKeyInput").value.trim();
