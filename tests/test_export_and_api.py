@@ -158,12 +158,20 @@ def test_api_endpoints():
         ExportRequest(title="Test", markdown=SAMPLE_MD, format="exe")
 
 
-def test_agent_helpers():
+def test_agent_helpers(monkeypatch):
     assert extract_domain("https://www.example.com/path") == "example.com"
     assert valid_public_web_url("https://example.com") is True
     assert valid_public_web_url("http://127.0.0.1:8000") is False
     highlights = summarize_analysis_highlights(SAMPLE_MD)
     assert len(highlights) >= 2
+    import app.agent as agent_mod
+    monkeypatch.setattr(agent_mod, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_mod, "TAVILY_API_KEY", "test-key")
+    agent = ResearchAgent()
+    try:
+        assert agent.gemini._api_client._http_options.api_version == "v1beta"
+    finally:
+        agent.gemini.close()
 
 
 def test_agent_cancel_before_plan():

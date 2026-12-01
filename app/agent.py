@@ -11,7 +11,7 @@ from google.genai import types
 from tavily import TavilyClient
 
 from app.config import (
-    GEMINI_API_KEY, TAVILY_API_KEY, GEMINI_MODEL,
+    GEMINI_API_KEY, TAVILY_API_KEY, GEMINI_MODEL, GEMINI_API_VERSION,
     MAX_SEARCHES, MAX_SOURCES, MAX_RESEARCH_ITERATIONS, MAX_CONTENT_LENGTH, REQUEST_TIMEOUT
 )
 
@@ -67,7 +67,10 @@ def valid_public_web_url(url: str) -> bool:
 
 class ResearchAgent:
     def __init__(self):
-        self.gemini = genai.Client(api_key=GEMINI_API_KEY)
+        self.gemini = genai.Client(
+            api_key=GEMINI_API_KEY,
+            http_options=types.HttpOptions(api_version=GEMINI_API_VERSION),
+        )
         self.tavily = TavilyClient(api_key=TAVILY_API_KEY)
         self._started_at: float | None = None
 

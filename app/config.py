@@ -8,6 +8,7 @@ load_dotenv(ROOT_DIR / ".env")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest")
+GEMINI_API_VERSION = os.getenv("GEMINI_API_VERSION", "v1beta").strip() or "v1beta"
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 MAX_SEARCHES = int(os.getenv("MAX_SEARCHES", "6"))
