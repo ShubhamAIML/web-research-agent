@@ -136,6 +136,7 @@ let currentSession = null;
 let currentJobId = null;
 let lastProgress = 0;
 let userToggledThinking = false;
+let autoClosedThinking = false;
 let streamingMarkdown = "";
 let streamRenderPending = false;
 let lastStreamRenderAt = 0;
@@ -241,6 +242,7 @@ function applyTheme(theme) {
     initMermaid(next);
     reRenderMermaidDiagrams();
   }
+  reRenderChartBlocks();
 }
 
 function initMermaid(themeName) {
@@ -660,6 +662,166 @@ async function renderMermaidBlocks(container) {
   }
 }
 
+const CHART_PALETTE = [
+  "#6366f1",
+  "#10b981",
+  "#f59e0b",
+  "#ec4899",
+  "#06b6d4",
+  "#8b5cf6",
+  "#f97316",
+  "#3b82f6"
+];
+
+const ALLOWED_CHART_TYPES = new Set(["bar", "line", "pie", "doughnut", "radar"]);
+
+function buildChartJsConfig(spec, isLight) {
+  const type = String(spec.type || "bar").toLowerCase().trim();
+  const labels = spec.labels.map(l => String(l ?? "").slice(0, 60));
+  const isCircular = type === "pie" || type === "doughnut";
+  const textColor = isLight ? "#374151" : "#cbd5e1";
+  const gridColor = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(148, 163, 184, 0.14)";
+
+  const datasets = spec.datasets.map((ds, idx) => {
+    const baseColor = CHART_PALETTE[idx % CHART_PALETTE.length];
+    const data = Array.isArray(ds.data)
+      ? ds.data.map(v => {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : 0;
+        })
+      : [];
+    const bgColors = isCircular
+      ? data.map((_, i) => CHART_PALETTE[i % CHART_PALETTE.length])
+      : type === "line"
+        ? `${baseColor}2b`
+        : `${baseColor}cc`;
+    const borderColors = isCircular
+      ? isLight ? "#ffffff" : "#111524"
+      : baseColor;
+    return {
+      label: String(ds.label || `Series ${idx + 1}`).slice(0, 60),
+      data,
+      backgroundColor: bgColors,
+      borderColor: borderColors,
+      borderWidth: isCircular ? 2 : 2,
+      borderRadius: type === "bar" ? 6 : 0,
+      tension: type === "line" ? 0.32 : 0,
+      fill: type === "line"
+    };
+  });
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: { color: textColor, boxWidth: 12, font: { size: 12 } }
+      },
+      tooltip: {
+        backgroundColor: isLight ? "#111827" : "#0b0e17",
+        titleColor: "#f8fafc",
+        bodyColor: "#e2e8f0",
+        borderColor: "rgba(99, 102, 241, 0.35)",
+        borderWidth: 1
+      }
+    }
+  };
+
+  if (type === "radar") {
+    options.scales = {
+      r: {
+        angleLines: { color: gridColor },
+        grid: { color: gridColor },
+        pointLabels: { color: textColor, font: { size: 11 } },
+        ticks: { color: textColor, backdropColor: "transparent" }
+      }
+    };
+  } else if (!isCircular) {
+    options.scales = {
+      x: {
+        ticks: { color: textColor, font: { size: 11 } },
+        grid: { color: gridColor }
+      },
+      y: {
+        beginAtZero: true,
+        ticks: { color: textColor, font: { size: 11 } },
+        grid: { color: gridColor }
+      }
+    };
+  }
+
+  return { type, data: { labels, datasets }, options };
+}
+
+function mountChartInstance(wrap, spec) {
+  if (!window.Chart) return;
+  const canvas = wrap.querySelector("canvas");
+  if (!canvas) return;
+  if (wrap._chartInstance) {
+    wrap._chartInstance.destroy();
+    wrap._chartInstance = null;
+  }
+  const isLight = (document.documentElement.getAttribute("data-theme") || "dark") === "light";
+  wrap._chartInstance = new window.Chart(canvas.getContext("2d"), buildChartJsConfig(spec, isLight));
+}
+
+function reRenderChartBlocks() {
+  if (!window.Chart) return;
+  document.querySelectorAll(".chart-card").forEach(wrap => {
+    if (wrap._chartSpec) {
+      mountChartInstance(wrap, wrap._chartSpec);
+    }
+  });
+}
+
+function renderChartBlocks(container) {
+  if (!window.Chart) return;
+  const blocks = container.querySelectorAll("pre > code.language-chart, pre > code.language-chartjs");
+  if (!blocks.length) return;
+
+  blocks.forEach(codeEl => {
+    const pre = codeEl.parentElement;
+    const raw = (codeEl.textContent || "").trim();
+    if (!raw || !pre) return;
+    try {
+      const spec = JSON.parse(raw);
+      const type = String(spec?.type || "bar").toLowerCase().trim();
+      if (
+        !spec ||
+        !ALLOWED_CHART_TYPES.has(type) ||
+        !Array.isArray(spec.labels) ||
+        !spec.labels.length ||
+        !Array.isArray(spec.datasets) ||
+        !spec.datasets.length
+      ) {
+        return;
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "chart-card";
+      wrap._chartSpec = spec;
+
+      if (spec.title) {
+        const titleEl = document.createElement("div");
+        titleEl.className = "chart-card-title";
+        titleEl.textContent = String(spec.title).slice(0, 120);
+        wrap.append(titleEl);
+      }
+
+      const canvasWrap = document.createElement("div");
+      canvasWrap.className = "chart-canvas-wrap";
+      const canvas = document.createElement("canvas");
+      canvasWrap.append(canvas);
+      wrap.append(canvasWrap);
+
+      pre.replaceWith(wrap);
+      mountChartInstance(wrap, spec);
+    } catch {
+      // Keep original block if JSON is invalid
+    }
+  });
+}
+
 function enhanceReportDom(container) {
   container.querySelectorAll("table").forEach(table => {
     if (table.parentElement?.classList.contains("table-wrap")) return;
@@ -715,6 +877,7 @@ function enhanceReportDom(container) {
   });
 
   renderMermaidBlocks(container);
+  renderChartBlocks(container);
 }
 
 function displaySources(sources) {
@@ -772,6 +935,12 @@ function displaySources(sources) {
 function displayReport(markdown, isStreaming = false) {
   const html = marked.parse(markdown || "", { gfm: true, breaks: false });
   const container = $("reportContent");
+  container.querySelectorAll(".chart-card").forEach(card => {
+    if (card._chartInstance) {
+      card._chartInstance.destroy();
+      card._chartInstance = null;
+    }
+  });
   container.innerHTML = DOMPurify.sanitize(html);
   container.classList.toggle("streaming", isStreaming);
   if (!isStreaming) {
@@ -1216,8 +1385,18 @@ function handleEvent(event) {
     case "analyzing":
       $("sessionStatus").textContent = "SYNTHESIZING";
       break;
+    case "analysis_complete":
+      if (!autoClosedThinking) {
+        setThinkingExpanded(false);
+        autoClosedThinking = true;
+      }
+      break;
     case "reporting":
       $("sessionStatus").textContent = "WRITING REPORT";
+      if (!autoClosedThinking) {
+        setThinkingExpanded(false);
+        autoClosedThinking = true;
+      }
       break;
     case "completed": {
       const data = event.data || {};
@@ -1239,8 +1418,9 @@ function handleEvent(event) {
         `Thought for ${formatDuration(duration)} · ${qCount} search${qCount === 1 ? "" : "es"} · ${srcCount} source${srcCount === 1 ? "" : "s"}`,
         "Click to expand or collapse reasoning & search log"
       );
-      if (!userToggledThinking) {
+      if (!autoClosedThinking || !userToggledThinking) {
         setThinkingExpanded(false);
+        autoClosedThinking = true;
       }
 
       $("toolbarStats").textContent = `${srcCount} sources · ${formatDuration(duration)}`;
@@ -1349,6 +1529,7 @@ async function startResearch(overrideTopic = null) {
   }
 
   userToggledThinking = false;
+  autoClosedThinking = false;
   historyState.loadingSessionId = null;
   historyState.loadToken++;
   streamingMarkdown = "";
@@ -1868,6 +2049,20 @@ $("shareReportBtn")?.addEventListener("click", async () => {
     showToast("Shareable report link copied!");
   } catch {
     showToast(shareUrl);
+  }
+});
+
+$("copyPromptBtn")?.addEventListener("click", async () => {
+  const promptText = ($("researchTitle")?.textContent || currentSession?.topic || "").trim();
+  if (!promptText) return;
+  const btn = $("copyPromptBtn");
+  try {
+    await navigator.clipboard.writeText(promptText);
+    btn?.classList.add("copied");
+    showToast("Prompt copied to clipboard");
+    setTimeout(() => btn?.classList.remove("copied"), 1500);
+  } catch {
+    showToast("Clipboard permission denied");
   }
 });
 

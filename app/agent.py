@@ -412,7 +412,14 @@ Include:
 
 Use subtle numeric citations like [1] or [1, 2] for claims. Only use supplied evidence.
 Do not fabricate facts, source details or statistics. State limitations clearly.
-When a workflow, system architecture, timeline, or decision comparison would be clearer visually, include at most one concise ```mermaid diagram (flowchart TD, flowchart LR, or sequenceDiagram) using quoted node labels like A["Label"]; never invent numbers or facts in diagrams.
+
+Visuals policy (use ONLY when genuinely helpful—never add visuals unnecessarily):
+- Include at most ONE concise ```mermaid diagram (flowchart TD, flowchart LR, sequenceDiagram, timeline, stateDiagram-v2, classDiagram, or erDiagram) ONLY when a multi-step workflow, architecture, timeline, or entity relationship is much clearer visually; always use quoted node labels like A["Label"].
+- Include at most ONE concise ```chart JSON block ONLY when sources contain verified quantitative comparisons or time-series numbers across 3+ items/periods:
+  ```chart
+  {"type":"bar","title":"Chart Title","labels":["Item A","Item B","Item C"],"datasets":[{"label":"Metric (Unit)","data":[42,68,55]}]}
+  ```
+  Supported types: "bar", "line", "pie", "doughnut", "radar". Never invent, estimate, or round unverified numbers in charts or diagrams.
 """
         return await self.generate_with_thoughts(
             prompt,

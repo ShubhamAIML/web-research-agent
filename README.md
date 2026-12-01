@@ -1,6 +1,6 @@
 # Web Research Agent
 
-An AI-powered deep web research assistant built with **FastAPI**, **Google Gemini**, **Tavily Search**, and **Neon PostgreSQL**. It plans research questions, searches the live web concurrently, fills evidence gaps adaptively, streams both its reasoning trace and final report (with rich tables and **Mermaid diagrams**) in real time over Server-Sent Events (SSE), syncs and merges research history across devices, and exports citation-backed reports to **PDF**, **Word (`.docx`)**, **Markdown**, **HTML**, and **Plain Text**.
+An AI-powered deep web research assistant built with **FastAPI**, **Google Gemini**, **Tavily Search**, and **Neon PostgreSQL**. It plans research questions, searches the live web concurrently, fills evidence gaps adaptively, streams both its reasoning trace and final report in real time over Server-Sent Events (SSE), syncs and merges research history across devices, and exports citation-backed reports to **PDF**, **Word (`.docx`)**, **Markdown**, **HTML**, and **Plain Text**.
 
 ---
 
@@ -8,9 +8,10 @@ An AI-powered deep web research assistant built with **FastAPI**, **Google Gemin
 
 - **Claude / ChatGPT-Style Expandable Thinking Trace**
   - Auto-expands during active research to show a 5-stage progress stepper (`Plan → Search → Read → Analyze → Write`), live streamed Gemini thought summaries (`thought_delta`), planned research questions, executed search queries, discovered source domains, and synthesis highlights.
-  - Collapses into a clean summary pill (`Thought for Xs · N searches · M sources`) once complete—click anytime to expand or collapse.
-- **Live Token-by-Token Report Streaming & Interactive Mermaid Diagrams**
-  - Streams structured Markdown reports incrementally (`report_delta`) with responsive tables, code blocks, rendered **Mermaid diagrams** (theme-aware dark/light styling with preserved labels), and clickable superscript citation pills linked to the right-hand **Citations & Sources** sidebar.
+  - Automatically collapses once thinking finishes (`Thought for Xs · N searches · M sources`) so the streamed report takes focus—click anytime to expand or collapse.
+- **Live Token-by-Token Report Streaming, Selective Visuals & Prompt Copy**
+  - Streams structured Markdown reports incrementally (`report_delta`) with responsive tables, code blocks, **Mermaid diagrams** (for workflows, architectures, timelines, ER/state models), and interactive **Chart.js graphs** (when verified numeric data makes visual comparison helpful), plus clickable superscript citation pills linked to the right-hand **Citations & Sources** sidebar.
+  - Quick copy button directly on your user prompt bubble as well as full Markdown copy on the report toolbar.
 - **Concurrent & Adaptive Gap-Driven Search**
   - Runs planned Tavily web searches concurrently (`asyncio.Semaphore(3)`) and, in `Standard` and `Deep` modes, performs an adaptive gap-check (`identify_gaps`) to run targeted follow-up searches if key research questions lack coverage.
 - **Depth, Filters & Randomized Inspiration Prompts**
@@ -50,17 +51,16 @@ Every browser instance receives its own random Sync Key (`researchai_client_id` 
 
 ## Architecture Overview
 
-```mermaid
-flowchart LR
-    UI["Browser UI (HTML / CSS / JS)"] -->|POST /api/research| API["FastAPI Backend"]
-    API -->|Sliding-Window Quota| Limiter["Rate Limiter (app/rate_limit.py)"]
-    API -->|SSE stream: thinking, search, report_delta| UI
-    API --> Agent["ResearchAgent (app/agent.py)"]
-    Agent -->|Plan, Gap Check, Analyze, Stream Report| Gemini["Google Gemini API"]
-    Agent -->|Concurrent Search & Extract| Tavily["Tavily Search API"]
-    Agent -->|Persist latest 100 sessions| Neon["Neon PostgreSQL (app/db.py)"]
-    UI -->|POST /api/history/merge & /api/history| Neon
-    UI -->|POST /api/export| Exporter["Document Exporter (app/export.py)"]
+```text
+Browser UI (HTML / CSS / JS)
+  ├── POST /api/research ──▶ Sliding-Window Rate Limiter (app/rate_limit.py)
+  │                              └── ResearchAgent (app/agent.py)
+  │                                    ├── Google Gemini API (Plan, Gap Check, Analyze, Stream Report)
+  │                                    ├── Tavily Search API (Concurrent Search & Extract)
+  │                                    └── Neon PostgreSQL (app/db.py, latest 100 sessions)
+  ├── GET  /api/research/{job_id}/events ──▶ SSE Stream (thinking, search, report_delta)
+  ├── POST /api/history/merge & /api/history ──▶ Neon PostgreSQL / localStorage Sync
+  └── POST /api/export ──▶ Document Exporter (app/export.py)
 ```
 
 ---
@@ -221,7 +221,7 @@ web-research-agent/
 ├── static/
 │   ├── index.html       # Chat workspace, sync/info/delete modals, filters & footer UI
 │   ├── style.css        # Dark/Light themes, responsive mobile layout & print styles
-│   ├── app.js           # SSE client, Mermaid fix, sync merge, history & export actions
+│   ├── app.js           # SSE client, Mermaid & Chart.js visuals, prompt copy, sync merge & export
 │   └── logo.svg         # Custom vector app logo & favicon
 ├── reports/             # Local Markdown report fallback directory
 ├── tests/

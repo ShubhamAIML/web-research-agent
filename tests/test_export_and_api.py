@@ -141,8 +141,10 @@ def test_api_endpoints():
     assert "mergeSyncHistoryCheckbox" in html_text
     assert "syncInfoBtn" in html_text
     assert "syncInfoModal" in html_text
+    assert "copyPromptBtn" in html_text
     assert "logo.svg" in html_text
     assert "mermaid" in html_text
+    assert "chart.js" in html_text
     assert "Gemini AI" not in html_text
     assert "threadBottomBar" not in html_text
     assert "sourceStripWrap" not in html_text
