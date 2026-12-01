@@ -87,7 +87,8 @@ class ResearchAgent:
     def generate(self, prompt, json_mode=False):
         config = types.GenerateContentConfig(
             temperature=0.2,
-            response_mime_type="application/json" if json_mode else "text/plain"
+            response_mime_type="application/json" if json_mode else "text/plain",
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         response = self.gemini.models.generate_content(
             model=GEMINI_MODEL,
@@ -131,6 +132,7 @@ class ResearchAgent:
             kwargs = {
                 "temperature": 0.2,
                 "response_mime_type": "application/json" if json_mode else "text/plain",
+                "automatic_function_calling": types.AutomaticFunctionCallingConfig(disable=True),
             }
             if use_thinking:
                 kwargs["thinking_config"] = types.ThinkingConfig(include_thoughts=True)
@@ -417,7 +419,7 @@ Visuals policy (use ONLY when genuinely helpful—never add visuals unnecessaril
 - Include at most ONE concise ```mermaid diagram (flowchart TD, flowchart LR, sequenceDiagram, timeline, stateDiagram-v2, classDiagram, or erDiagram) ONLY when a multi-step workflow, architecture, timeline, or entity relationship is much clearer visually; always use quoted node labels like A["Label"].
 - Include at most ONE concise ```chart JSON block ONLY when sources contain verified quantitative comparisons or time-series numbers across 3+ items/periods:
   ```chart
-  {"type":"bar","title":"Chart Title","labels":["Item A","Item B","Item C"],"datasets":[{"label":"Metric (Unit)","data":[42,68,55]}]}
+  {{"type":"bar","title":"Chart Title","labels":["Item A","Item B","Item C"],"datasets":[{{"label":"Metric (Unit)","data":[42,68,55]}}]}}
   ```
   Supported types: "bar", "line", "pie", "doughnut", "radar". Never invent, estimate, or round unverified numbers in charts or diagrams.
 """

@@ -227,6 +227,34 @@ def test_agent_cancel_before_plan():
     assert any(e["event"] == "cancelled" for e in events)
 
 
+def test_write_report_prompt_formats_cleanly():
+    events = []
+    captured = {}
+
+    async def capture(ev):
+        events.append(ev)
+
+    async def fake_generate(prompt, callback, stage_label, json_mode=False, answer_delta_event=None, cancel_event=None):
+        captured["prompt"] = prompt
+        return "# Report\n\nDone [1]."
+
+    agent = ResearchAgent.__new__(ResearchAgent)
+    agent._started_at = None
+    agent.generate_with_thoughts = fake_generate
+
+    result = _run(
+        agent.write_report(
+            "Poultry market in Bihar",
+            "Verified analysis summary",
+            [{"title": "Source One", "url": "https://example.com/1"}],
+            capture,
+        )
+    )
+    assert result.startswith("# Report")
+    assert '"type":"bar"' in captured["prompt"]
+    assert any(e["event"] == "reporting" for e in events)
+
+
 def test_db_helpers_and_history_endpoints(monkeypatch):
     assert normalize_database_url("postgres://u:p@ep-abc.neon.tech/neondb") == (
         "postgresql://u:p@ep-abc.neon.tech/neondb?sslmode=require"
