@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ai-research-agent
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: MAX_HISTORY_ITEMS
+        value: 100
+      - key: MAX_SEARCHES
+        value: 8
+      - key: MAX_SOURCES
+        value: 20
+      - key: MAX_CONTENT_LENGTH
+        value: 12000
+      - key: REQUEST_TIMEOUT
+        value: 30

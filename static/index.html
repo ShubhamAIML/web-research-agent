@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0d14" id="themeColorMeta">
+  <title>Web Research Agent</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("researchai_theme");
+        var theme = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css?v=9">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar-backdrop hidden" id="sidebarBackdrop"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+            <path d="M11 8v6"></path>
+            <path d="M8 11h6"></path>
+          </svg>
+        </div>
+        <span>Web Research Agent</span>
+      </div>
+      <button type="button" class="new-research" id="newResearch">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        New Research
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-header">
+        <span class="sidebar-label">RECENT SESSIONS</span>
+        <button type="button" class="clear-history-btn hidden" id="clearHistoryBtn" title="Clear local history">Clear</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="history-empty">Your completed research sessions will appear here.</div>
+      </div>
+      <button type="button" class="load-more-history-btn hidden" id="loadMoreHistoryBtn">Load 10 more</button>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="model-status">
+        <span class="status-dot"></span>
+        <span>Gemini AI · Tavily Search</span>
+      </div>
+      <div class="sidebar-footer">Web Research Agent · v2.2</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title-group">
+          <span class="topbar-title" id="topbarTitle">New Research</span>
+          <span class="depth-badge hidden" id="topbarDepth">Standard</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle dark or light theme" title="Switch Dark / Light mode">
+          <svg class="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <span class="theme-toggle-label" id="themeToggleLabel">Light</span>
+        </button>
+
+        <span class="live-pill" id="liveIndicator">
+          <span class="status-dot"></span>
+          <span id="liveStatusText">Ready</span>
+        </span>
+      </div>
+    </header>
+
+    <section class="content" id="mainScroll">
+      <!-- Landing Hero / Composer -->
+      <section class="hero" id="hero">
+        <div class="hero-badge">
+          <span class="sparkle">✦</span>
+          <span>DEEP WEB RESEARCH AGENT</span>
+        </div>
+        <h1>What would you like to <span>research?</span></h1>
+        <p class="hero-sub">I plan research questions, search the live web, inspect full sources, and synthesize cited reports ready to export.</p>
+
+        <div class="composer-card">
+          <textarea id="topic" rows="3" placeholder="Ask anything to research deeply — market trends, tech comparisons, science, policy..."></textarea>
+          <div class="composer-footer">
+            <div class="depth-control-group">
+              <div class="depth-pills" role="radiogroup" aria-label="Research depth">
+                <button type="button" class="depth-pill" data-depth="quick" aria-pressed="false">
+                  <span class="pill-dot"></span>
+                  <span>Quick</span>
+                </button>
+                <button type="button" class="depth-pill active" data-depth="standard" aria-pressed="true">
+                  <span class="pill-dot"></span>
+                  <span>Standard</span>
+                </button>
+                <button type="button" class="depth-pill" data-depth="deep" aria-pressed="false">
+                  <span class="pill-dot"></span>
+                  <span>Deep</span>
+                </button>
+              </div>
+              <button type="button" class="filter-toggle-btn" id="filterToggleBtn" aria-expanded="false" aria-controls="filterDrawer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span>Filters</span>
+                <span class="filter-count-dot hidden" id="filterCountDot"></span>
+              </button>
+              <span class="depth-hint" id="depthHint">Balanced report · up to 5 web searches</span>
+            </div>
+            <input type="hidden" id="depth" value="standard">
+
+            <div class="composer-actions">
+              <span class="shortcut-hint">Enter ↵</span>
+              <button type="button" id="startResearch" class="start-btn">
+                <span>Research</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Source Quality Filters Drawer -->
+          <div class="filter-drawer hidden" id="filterDrawer">
+            <div class="filter-field">
+              <label for="timeRange">Recency</label>
+              <select id="timeRange">
+                <option value="any" selected>Any time</option>
+                <option value="day">Past 24 hours</option>
+                <option value="week">Past week</option>
+                <option value="month">Past month</option>
+                <option value="year">Past year</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="includeDomains">Include domains</label>
+              <input type="text" id="includeDomains" placeholder="e.g. arxiv.org, reuters.com">
+            </div>
+            <div class="filter-field">
+              <label for="excludeDomains">Exclude domains</label>
+              <input type="text" id="excludeDomains" placeholder="e.g. pinterest.com, quora.com">
+            </div>
+          </div>
+        </div>
+
+        <div class="suggestions">
+          <span class="suggestions-label">TRY AN EXAMPLE</span>
+          <div class="suggestion-grid">
+            <button type="button" class="suggestion">AI market trends and startup ecosystem in India 2025–2026</button>
+            <button type="button" class="suggestion">Top smartphones under ₹50,000 in India with full spec comparison</button>
+            <button type="button" class="suggestion">Current state of solid-state EV batteries and commercialization timeline</button>
+            <button type="button" class="suggestion">Open-weight vs proprietary LLMs for enterprise deployment</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chat-Style Research Thread -->
+      <section class="thread hidden" id="workspace">
+        <!-- User Turn -->
+        <div class="chat-turn user-turn">
+          <div class="user-bubble">
+            <div class="user-bubble-meta">
+              <span class="user-label">You</span>
+              <span class="user-depth-tag" id="userDepthTag">Standard</span>
+            </div>
+            <div class="user-prompt-text" id="researchTitle"></div>
+          </div>
+        </div>
+
+        <!-- Assistant Turn -->
+        <div class="chat-turn assistant-turn">
+          <div class="assistant-avatar" aria-hidden="true">W</div>
+          <div class="assistant-body">
+            <div class="assistant-header">
+              <span class="assistant-name">Web Research Agent</span>
+              <span class="session-status" id="sessionStatus">INITIALIZING</span>
+              <button type="button" class="stop-btn hidden" id="stopResearchBtn" title="Stop research">
+                <span class="stop-square"></span>
+                <span>Stop</span>
+              </button>
+            </div>
+
+            <!-- Claude / ChatGPT Style Expandable Thinking Accordion -->
+            <div class="thinking-accordion" id="thinkingAccordion" data-expanded="true">
+              <button type="button" class="thinking-trigger" id="thinkingToggle" aria-expanded="true" aria-controls="thinkingBody">
+                <div class="thinking-trigger-left">
+                  <span class="thinking-spinner" id="thinkingSpinner" aria-hidden="true"></span>
+                  <span class="thinking-done-icon hidden" id="thinkingDoneIcon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-1.54Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-1.54Z"/></svg>
+                  </span>
+                  <div class="thinking-titles">
+                    <span class="thinking-headline" id="thinkingHeadline">Thinking &amp; planning research...</span>
+                    <span class="thinking-subline" id="thinkingSubline">Initializing research pipeline</span>
+                  </div>
+                </div>
+                <div class="thinking-trigger-right">
+                  <span class="thinking-metrics" id="thinkingMetrics">0s</span>
+                  <span class="thinking-toggle-label" id="thinkingToggleLabel">Hide thinking</span>
+                  <svg class="thinking-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </div>
+              </button>
+
+              <div class="thinking-progress-bar-wrap" id="thinkingProgressWrap">
+                <div class="thinking-progress-bar" id="progressBar"></div>
+              </div>
+
+              <div class="thinking-collapse" id="thinkingBody">
+                <div class="thinking-collapse-inner">
+                  <!-- Live Stage Stepper -->
+                  <div class="stage-pills" id="stagePills">
+                    <span class="stage-pill" data-stage="plan">1. Plan</span>
+                    <span class="stage-pill" data-stage="search">2. Search</span>
+                    <span class="stage-pill" data-stage="read">3. Read</span>
+                    <span class="stage-pill" data-stage="analyze">4. Analyze</span>
+                    <span class="stage-pill" data-stage="report">5. Write</span>
+                  </div>
+
+                  <!-- Live Model Reasoning Prose (when available) -->
+                  <div class="model-thought-box hidden" id="modelThoughtBox">
+                    <div class="thinking-block-label">Agent Reasoning</div>
+                    <div class="model-thought-stream" id="modelThoughtStream"></div>
+                  </div>
+
+                  <!-- Research Strategy Summary -->
+                  <div class="thinking-strategy hidden" id="planCard">
+                    <div class="thinking-block-label">Research Strategy &amp; Questions</div>
+                    <p class="thinking-objective hidden" id="planObjective"></p>
+                    <ol class="thinking-questions" id="researchQuestions"></ol>
+                  </div>
+
+                  <!-- Step-by-Step Thinking & Search Timeline -->
+                  <div class="thinking-timeline" id="activityTimeline">
+                    <div class="empty-activity">Starting reasoning trace...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Error Banner -->
+            <div id="errorBox" class="error-box hidden" role="alert"></div>
+
+            <!-- Saved Session Loading Skeleton -->
+            <div class="session-skeleton hidden" id="sessionSkeleton" aria-busy="true" aria-label="Loading saved research">
+              <div class="skeleton-toolbar">
+                <div class="skeleton-pill w-28"></div>
+                <div class="skeleton-pill w-20"></div>
+              </div>
+              <div class="report-layout">
+                <div class="skeleton-card">
+                  <div class="skeleton-line h-lg w-55"></div>
+                  <div class="skeleton-line w-95"></div>
+                  <div class="skeleton-line w-88"></div>
+                  <div class="skeleton-line w-70"></div>
+                  <div class="skeleton-spacer"></div>
+                  <div class="skeleton-line h-md w-40"></div>
+                  <div class="skeleton-line w-92"></div>
+                  <div class="skeleton-line w-85"></div>
+                  <div class="skeleton-line w-78"></div>
+                  <div class="skeleton-spacer"></div>
+                  <div class="skeleton-block"></div>
+                </div>
+                <div class="skeleton-card skeleton-sources">
+                  <div class="skeleton-line h-md w-60"></div>
+                  <div class="skeleton-source-item"></div>
+                  <div class="skeleton-source-item"></div>
+                  <div class="skeleton-source-item"></div>
+                  <div class="skeleton-source-item"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Completed Report & Export Section -->
+            <section class="results-section hidden" id="results">
+              <!-- Report Toolbar with Multi-Format Export -->
+              <div class="report-toolbar">
+                <div class="toolbar-meta">
+                  <span class="toolbar-badge">Research Report</span>
+                  <span class="toolbar-stats" id="toolbarStats"></span>
+                </div>
+                <div class="toolbar-actions">
+                  <button type="button" class="action-btn" id="copyMarkdownBtn" title="Copy Markdown to clipboard">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <span>Copy</span>
+                  </button>
+
+                  <div class="export-dropdown" id="exportDropdown">
+                    <button type="button" class="action-btn primary-action-btn" id="exportMenuBtn" aria-expanded="false" aria-haspopup="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                      <span id="exportBtnText">Export</span>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="export-menu hidden" id="exportMenu" role="menu">
+                      <div class="export-menu-header">EXPORT REPORT AS</div>
+                      <button type="button" class="export-option" data-format="pdf" role="menuitem">
+                        <span class="fmt-badge fmt-pdf">PDF</span>
+                        <div class="fmt-info"><strong>PDF Document (.pdf)</strong><span>Print-ready formatted layout</span></div>
+                      </button>
+                      <button type="button" class="export-option" data-format="docx" role="menuitem">
+                        <span class="fmt-badge fmt-doc">DOC</span>
+                        <div class="fmt-info"><strong>Word Document (.docx)</strong><span>Editable in Word &amp; Google Docs</span></div>
+                      </button>
+                      <button type="button" class="export-option" data-format="md" role="menuitem">
+                        <span class="fmt-badge fmt-md">MD</span>
+                        <div class="fmt-info"><strong>Markdown (.md)</strong><span>Raw markdown with citations</span></div>
+                      </button>
+                      <button type="button" class="export-option" data-format="html" role="menuitem">
+                        <span class="fmt-badge fmt-html">HTML</span>
+                        <div class="fmt-info"><strong>Web Page (.html)</strong><span>Standalone styled document</span></div>
+                      </button>
+                      <button type="button" class="export-option" data-format="txt" role="menuitem">
+                        <span class="fmt-badge fmt-txt">TXT</span>
+                        <div class="fmt-info"><strong>Plain Text (.txt)</strong><span>Clean unformatted text</span></div>
+                      </button>
+                      <div class="export-menu-divider"></div>
+                      <button type="button" class="export-option" data-format="print" role="menuitem">
+                        <span class="fmt-badge fmt-print">⎙</span>
+                        <div class="fmt-info"><strong>Print / Browser Save PDF</strong><span>Uses system print dialog</span></div>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Report Body & Sources Layout -->
+              <div class="report-layout">
+                <article id="reportContent" class="report-content"></article>
+                <aside class="sources-panel" id="sourcesPanel">
+                  <div class="sources-panel-header">
+                    <h3>Citations &amp; Sources</h3>
+                    <span class="sources-count-badge" id="sourcesCountBadge">0</span>
+                  </div>
+                  <div id="sourceList" class="source-list"></div>
+                </aside>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <button type="button" class="scroll-top-btn hidden" id="scrollTopBtn" aria-label="Scroll to top" title="Scroll to top">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+    </button>
+  </main>
+</div>
+
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=9"></script>
+</body>
+</html>
