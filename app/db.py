@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 import re
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
@@ -311,3 +313,156 @@ async def delete_session(session_id: str, client_id: str) -> bool:
     if not is_db_configured():
         return False
     return await asyncio.to_thread(_delete_session_sync, session_id, client_id)
+
+
+def _session_uuid_or_deterministic(raw_id: str, client_id: str) -> str:
+    try:
+        return str(uuid.UUID(str(raw_id)))
+    except ValueError:
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"wra:{client_id}:{raw_id}"))
+
+
+def _parse_created_at(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        return None
+
+
+def _merge_sessions_sync(
+    source_client_id: str,
+    target_client_id: str,
+    local_sessions: list[dict[str, Any]],
+    max_items: int,
+) -> dict[str, Any]:
+    _ensure_schema_sync()
+    src = normalize_client_id(source_client_id)
+    dst = normalize_client_id(target_client_id)
+    moved_count = 0
+    inserted_local = 0
+
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            if src != dst:
+                cur.execute(
+                    "UPDATE research_history SET client_id = %s WHERE client_id = %s",
+                    (dst, src),
+                )
+                moved_count = cur.rowcount or 0
+
+            for item in local_sessions[:max_items]:
+                topic = str(item.get("topic") or "").strip()
+                report = str(item.get("report") or "")
+                if not topic or not report:
+                    continue
+                sid = _session_uuid_or_deterministic(str(item.get("id") or ""), src)
+                created_at = _parse_created_at(item.get("createdAt"))
+                plan_val = item.get("plan")
+                if created_at is not None:
+                    cur.execute(
+                        """
+                        INSERT INTO research_history (
+                            id, client_id, topic, depth, duration_seconds,
+                            source_count, query_count, plan_json, events_json,
+                            sources_json, report_markdown, created_at
+                        )
+                        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s)
+                        ON CONFLICT (id) DO NOTHING
+                        """,
+                        (
+                            sid,
+                            dst,
+                            topic[:1000],
+                            str(item.get("depth") or "standard")[:32],
+                            float(item.get("durationSeconds") or 0),
+                            int(item.get("sourceCount") or 0),
+                            int(item.get("queryCount") or 0),
+                            json.dumps(plan_val, ensure_ascii=False) if plan_val is not None else None,
+                            json.dumps(item.get("events") or [], ensure_ascii=False),
+                            json.dumps(item.get("sources") or [], ensure_ascii=False),
+                            report,
+                            created_at,
+                        ),
+                    )
+                else:
+                    cur.execute(
+                        """
+                        INSERT INTO research_history (
+                            id, client_id, topic, depth, duration_seconds,
+                            source_count, query_count, plan_json, events_json,
+                            sources_json, report_markdown
+                        )
+                        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s)
+                        ON CONFLICT (id) DO NOTHING
+                        """,
+                        (
+                            sid,
+                            dst,
+                            topic[:1000],
+                            str(item.get("depth") or "standard")[:32],
+                            float(item.get("durationSeconds") or 0),
+                            int(item.get("sourceCount") or 0),
+                            int(item.get("queryCount") or 0),
+                            json.dumps(plan_val, ensure_ascii=False) if plan_val is not None else None,
+                            json.dumps(item.get("events") or [], ensure_ascii=False),
+                            json.dumps(item.get("sources") or [], ensure_ascii=False),
+                            report,
+                        ),
+                    )
+                if cur.rowcount:
+                    inserted_local += cur.rowcount
+
+            cur.execute(
+                """
+                DELETE FROM research_history
+                WHERE client_id = %s
+                  AND id NOT IN (
+                      SELECT id FROM research_history
+                      WHERE client_id = %s
+                      ORDER BY created_at DESC
+                      LIMIT %s
+                  )
+                """,
+                (dst, dst, max(1, max_items)),
+            )
+
+            cur.execute(
+                "SELECT COUNT(*) FROM research_history WHERE client_id = %s",
+                (dst,),
+            )
+            total_row = cur.fetchone()
+            total_count = int(total_row[0]) if total_row else 0
+        conn.commit()
+
+    return {
+        "storage": "neon",
+        "merged_from_source": moved_count,
+        "merged_from_local": inserted_local,
+        "total_count": total_count,
+    }
+
+
+async def merge_sessions(
+    source_client_id: str,
+    target_client_id: str,
+    local_sessions: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    if not is_db_configured():
+        return {
+            "storage": "local",
+            "merged_from_source": 0,
+            "merged_from_local": 0,
+            "total_count": len(local_sessions or []),
+        }
+    return await asyncio.to_thread(
+        _merge_sessions_sync,
+        source_client_id,
+        target_client_id,
+        local_sessions or [],
+        MAX_HISTORY_ITEMS,
+    )

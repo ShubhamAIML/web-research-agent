@@ -27,10 +27,11 @@ from app.db import (
     init_db,
     is_db_configured,
     list_sessions,
+    merge_sessions,
     normalize_client_id,
 )
 from app.export import render_export
-from app.models import ExportRequest, ResearchRequest
+from app.models import ExportRequest, MergeHistoryRequest, ResearchRequest
 from app.rate_limit import SlidingWindowRateLimiter
 
 
@@ -219,6 +220,23 @@ async def delete_history(
         return {"deleted": deleted}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Could not clear history: {exc}")
+
+
+@app.post("/api/history/merge")
+async def merge_history(
+    request: MergeHistoryRequest,
+    x_client_id: str | None = Header(default=None, alias="X-Client-Id"),
+):
+    target_client_id = normalize_client_id(x_client_id)
+    source_client_id = normalize_client_id(request.source_client_id)
+    try:
+        return await merge_sessions(
+            source_client_id=source_client_id,
+            target_client_id=target_client_id,
+            local_sessions=[item.model_dump() for item in request.local_sessions],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Could not merge history: {exc}")
 
 
 @app.post("/api/research")

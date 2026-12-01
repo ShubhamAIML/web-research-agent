@@ -6,7 +6,13 @@ from fastapi import HTTPException
 
 from app.agent import ResearchAgent, extract_domain, summarize_analysis_highlights, valid_public_web_url
 from app.config import MAX_HISTORY_ITEMS
-from app.db import normalize_client_id, normalize_database_url
+from app.db import (
+    _parse_created_at,
+    _session_uuid_or_deterministic,
+    merge_sessions,
+    normalize_client_id,
+    normalize_database_url,
+)
 from app.export import parse_markdown_blocks, render_export
 from app.main import (
     cancel_research,
@@ -20,10 +26,11 @@ from app.main import (
     health,
     home,
     jobs,
+    merge_history,
     research_limiter,
     shared_report_page,
 )
-from app.models import ExportRequest, ExportSourceItem
+from app.models import ExportRequest, ExportSourceItem, LocalHistorySession, MergeHistoryRequest
 from app.rate_limit import SlidingWindowRateLimiter
 
 SAMPLE_MD = """# Executive Summary
@@ -131,6 +138,7 @@ def test_api_endpoints():
     assert "shareReportBtn" in html_text
     assert "reportToc" not in html_text
     assert "confirmDeleteModal" in html_text
+    assert "mergeSyncHistoryCheckbox" in html_text
     assert "logo.svg" in html_text
     assert "mermaid" in html_text
     assert "Gemini AI" not in html_text
@@ -305,3 +313,82 @@ def test_rate_limiter_limit_five():
     assert other_ok is True
     assert other_rem == 4
     assert research_limiter.max_requests == 5
+
+
+def test_merge_history_union_and_same_topic_preservation(monkeypatch):
+    import app.db as db_mod
+    import app.main as main_mod
+
+    # Non-UUID legacy IDs map deterministically, valid UUIDs pass through unchanged
+    valid_uid = "5260c990-abd3-4a3b-aafd-39e9cc5303ea"
+    assert _session_uuid_or_deterministic(valid_uid, "dev-b") == valid_uid
+    det_a = _session_uuid_or_deterministic("local-123", "dev-b")
+    det_b = _session_uuid_or_deterministic("local-123", "dev-b")
+    assert det_a == det_b
+    assert _parse_created_at("2026-12-01T20:00:00Z") is not None
+    assert _parse_created_at("not-a-date") is None
+
+    # Offline / no-DB mode reports local storage without failing
+    monkeypatch.setattr(db_mod, "is_db_configured", lambda: False)
+    local_res = _run(
+        merge_sessions(
+            source_client_id="device-b",
+            target_client_id="device-a",
+            local_sessions=[{"id": valid_uid, "topic": "AI Agents", "report": "# One"}],
+        )
+    )
+    assert local_res["storage"] == "local"
+    assert local_res["total_count"] == 1
+
+    # Mocked Neon union: keep same-topic sessions separate by unique ID
+    in_memory_rows = [
+        {"id": "11111111-1111-1111-1111-111111111111", "client_id": "device-a", "topic": "AI Agents", "report": "# Device A Report"},
+        {"id": "22222222-2222-2222-2222-222222222222", "client_id": "device-b", "topic": "AI Agents", "report": "# Device B Report"},
+        {"id": "33333333-3333-3333-3333-333333333333", "client_id": "device-b", "topic": "Quantum Chips", "report": "# Quantum Report"},
+    ]
+
+    async def fake_merge_sessions(source_client_id, target_client_id, local_sessions=None):
+        moved = 0
+        for row in in_memory_rows:
+            if row["client_id"] == source_client_id:
+                row["client_id"] = target_client_id
+                moved += 1
+        existing_ids = {row["id"] for row in in_memory_rows}
+        added_local = 0
+        for item in local_sessions or []:
+            if item["id"] not in existing_ids and item.get("report"):
+                in_memory_rows.append({
+                    "id": item["id"],
+                    "client_id": target_client_id,
+                    "topic": item["topic"],
+                    "report": item["report"],
+                })
+                existing_ids.add(item["id"])
+                added_local += 1
+        merged_rows = [r for r in in_memory_rows if r["client_id"] == target_client_id]
+        return {
+            "storage": "neon",
+            "merged_from_source": moved,
+            "merged_from_local": added_local,
+            "total_count": len(merged_rows),
+        }
+
+    monkeypatch.setattr(main_mod, "merge_sessions", fake_merge_sessions)
+    req = MergeHistoryRequest(
+        source_client_id="device-b",
+        local_sessions=[
+            LocalHistorySession(
+                id="44444444-4444-4444-4444-444444444444",
+                topic="AI Agents",
+                report="# Offline Device B Same Topic Report",
+            )
+        ],
+    )
+    res = _run(merge_history(req, x_client_id="device-a"))
+    assert res["storage"] == "neon"
+    assert res["merged_from_source"] == 2
+    assert res["merged_from_local"] == 1
+    assert res["total_count"] == 4
+    # Same topic "AI Agents" appears 3 times cleanly with distinct IDs & reports
+    ai_agent_rows = [r for r in in_memory_rows if r["client_id"] == "device-a" and r["topic"] == "AI Agents"]
+    assert len(ai_agent_rows) == 3

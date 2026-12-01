@@ -238,12 +238,46 @@ function applyTheme(theme) {
     meta.setAttribute("content", next === "dark" ? "#0a0c12" : "#f6f7fb");
   }
   if (window.mermaid) {
-    window.mermaid.initialize({
-      startOnLoad: false,
-      theme: next === "dark" ? "dark" : "default",
-      securityLevel: "strict"
-    });
+    initMermaid(next);
+    reRenderMermaidDiagrams();
   }
+}
+
+function initMermaid(themeName) {
+  if (!window.mermaid) return;
+  const isLight = themeName === "light";
+  window.mermaid.initialize({
+    startOnLoad: false,
+    theme: isLight ? "default" : "dark",
+    securityLevel: "strict",
+    htmlLabels: false,
+    flowchart: {
+      htmlLabels: false,
+      useMaxWidth: true,
+      curve: "basis"
+    },
+    themeVariables: isLight
+      ? {
+          primaryColor: "#eef2ff",
+          primaryTextColor: "#111827",
+          primaryBorderColor: "#6366f1",
+          lineColor: "#4f46e5",
+          secondaryColor: "#f8fafc",
+          tertiaryColor: "#f1f5f9",
+          edgeLabelBackground: "#ffffff",
+          textColor: "#111827"
+        }
+      : {
+          primaryColor: "#1a1f35",
+          primaryTextColor: "#f1f5f9",
+          primaryBorderColor: "#6366f1",
+          lineColor: "#818cf8",
+          secondaryColor: "#141828",
+          tertiaryColor: "#111524",
+          edgeLabelBackground: "#111524",
+          textColor: "#e4e7f2"
+        }
+  });
 }
 
 function toggleTheme() {
@@ -313,6 +347,22 @@ function formatDuration(seconds) {
   const mins = Math.floor(num / 60);
   const secs = Math.round(num % 60);
   return `${mins}m ${secs}s`;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return "";
+    return dt.toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  } catch {
+    return "";
+  }
 }
 
 function autoResizeTextarea() {
@@ -558,13 +608,38 @@ function closeConfirmDeleteModal() {
   $("confirmDeleteModal")?.classList.add("hidden");
 }
 
+function sanitizeMermaidSvg(svg) {
+  return DOMPurify.sanitize(svg, {
+    USE_PROFILES: { svg: true, svgFilters: true, html: true },
+    ADD_TAGS: ["foreignObject"],
+    ADD_ATTR: ["requiredExtensions", "xmlns", "dominant-baseline", "text-anchor"]
+  });
+}
+
+async function reRenderMermaidDiagrams() {
+  if (!window.mermaid) return;
+  const diagrams = document.querySelectorAll(".mermaid-diagram[data-mermaid-source]");
+  if (!diagrams.length) return;
+  let seq = 0;
+  for (const wrap of diagrams) {
+    const diagramText = wrap.dataset.mermaidSource;
+    if (!diagramText) continue;
+    try {
+      const id = `mermaid-re-${Date.now()}-${++seq}`;
+      const { svg } = await window.mermaid.render(id, diagramText);
+      wrap.innerHTML = sanitizeMermaidSvg(svg);
+    } catch {
+      // Keep existing rendered diagram
+    }
+  }
+}
+
 async function renderMermaidBlocks(container) {
   if (!window.mermaid) return;
   const blocks = container.querySelectorAll("pre > code.language-mermaid");
   if (!blocks.length) return;
 
-  const theme = document.documentElement.getAttribute("data-theme") === "light" ? "default" : "dark";
-  window.mermaid.initialize({ startOnLoad: false, theme, securityLevel: "strict" });
+  initMermaid(document.documentElement.getAttribute("data-theme") || "dark");
 
   let seq = 0;
   for (const codeEl of blocks) {
@@ -576,9 +651,8 @@ async function renderMermaidBlocks(container) {
       const { svg } = await window.mermaid.render(id, diagramText);
       const wrap = document.createElement("div");
       wrap.className = "mermaid-diagram";
-      wrap.innerHTML = DOMPurify.sanitize(svg, {
-        USE_PROFILES: { svg: true, svgFilters: true, html: true }
-      });
+      wrap.dataset.mermaidSource = diagramText;
+      wrap.innerHTML = sanitizeMermaidSvg(svg);
       pre.replaceWith(wrap);
     } catch {
       // Keep original code block if Mermaid syntax fails
@@ -838,7 +912,8 @@ function renderHistorySidebar(activeId = historyState.activeId) {
 
     const meta = document.createElement("div");
     meta.className = "history-item-meta";
-    meta.textContent = `${item.depth} · ${item.sourceCount || 0} sources · ${formatDuration(item.durationSeconds || 0)}`;
+    const datePart = formatShortDate(item.createdAt);
+    meta.textContent = `${item.depth} · ${item.sourceCount || 0} sources · ${formatDuration(item.durationSeconds || 0)}${datePart ? ` · ${datePart}` : ""}`;
 
     btn.append(titleRow, meta);
     btn.addEventListener("click", () => {
@@ -1021,7 +1096,8 @@ function saveSessionToHistory(session) {
     depth: session.depth,
     durationSeconds: session.durationSeconds || 0,
     sourceCount: session.sourceCount || 0,
-    queryCount: session.queryCount || 0
+    queryCount: session.queryCount || 0,
+    createdAt: session.createdAt || new Date().toISOString()
   };
   historyState.items = [
     summary,
@@ -1180,6 +1256,7 @@ function handleEvent(event) {
         currentSession.sourceCount = srcCount;
         currentSession.queryCount = qCount;
         currentSession.durationSeconds = duration;
+        currentSession.createdAt = currentSession.createdAt || new Date().toISOString();
         saveSessionToHistory(currentSession);
       }
       currentJobId = null;
@@ -1455,6 +1532,8 @@ function closeMobileSidebar() {
 
 function openSyncModal() {
   $("syncKeyInput").value = getClientId();
+  const mergeBox = $("mergeSyncHistoryCheckbox");
+  if (mergeBox) mergeBox.checked = true;
   $("syncModal").classList.remove("hidden");
   $("syncKeyInput").focus();
 }
@@ -1690,17 +1769,71 @@ $("resetSyncKeyBtn")?.addEventListener("click", () => {
   const fresh = crypto.randomUUID ? crypto.randomUUID() : `sync_${Date.now()}`;
   $("syncKeyInput").value = fresh;
 });
-$("saveSyncKeyBtn")?.addEventListener("click", () => {
-  const updated = setClientId($("syncKeyInput").value);
-  if (!updated) {
+$("saveSyncKeyBtn")?.addEventListener("click", async () => {
+  const nextKey = sanitizeClientId($("syncKeyInput").value);
+  if (!nextKey) {
     showToast("Enter a valid Sync Key (letters, numbers, - or _)");
     return;
   }
+
+  const previousKey = getClientId();
+  const shouldMerge = $("mergeSyncHistoryCheckbox")?.checked ?? true;
+  const saveBtn = $("saveSyncKeyBtn");
+  const localSessions = loadLocalHistory();
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Applying...";
+  }
+
+  let mergedSummary = null;
+  if (shouldMerge && (previousKey !== nextKey || localSessions.length > 0)) {
+    try {
+      const res = await fetch("/api/history/merge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Id": nextKey
+        },
+        body: JSON.stringify({
+          source_client_id: previousKey,
+          local_sessions: localSessions
+        })
+      });
+      if (res.ok) {
+        mergedSummary = await res.json();
+      }
+    } catch {
+      // Fallback gracefully to local browser storage if offline
+    }
+  }
+
+  if (!shouldMerge) {
+    try {
+      localStorage.removeItem(HISTORY_STORAGE_KEY);
+    } catch {
+      // Ignore storage issues
+    }
+  }
+
+  setClientId(nextKey);
   historyState.cache.clear();
   historyState.items = [];
+  historyState.scrolledToLoad = false;
+
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Apply Sync Key";
+  }
+
   closeSyncModal();
-  fetchHistoryPage(true);
-  showToast("Sync Key applied — loading history");
+  await fetchHistoryPage(true);
+
+  if (shouldMerge && (previousKey !== nextKey || (mergedSummary?.merged_from_local || 0) > 0)) {
+    showToast("Sync Key applied — histories merged");
+  } else {
+    showToast("Sync Key applied — loading history");
+  }
 });
 
 $("mobileMenuBtn").addEventListener("click", openMobileSidebar);

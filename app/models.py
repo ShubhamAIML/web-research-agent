@@ -76,3 +76,22 @@ class ExportRequest(BaseModel):
         if cleaned not in {"md", "pdf", "docx", "doc", "html", "txt"}:
             raise ValueError("Format must be one of: pdf, docx, doc, md, html, txt")
         return cleaned
+
+
+class LocalHistorySession(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    topic: str = Field(min_length=1, max_length=1000)
+    depth: str = "standard"
+    durationSeconds: float = 0
+    sourceCount: int = 0
+    queryCount: int = 0
+    plan: Optional[dict | list] = None
+    events: list = Field(default_factory=list)
+    sources: list = Field(default_factory=list)
+    report: str = ""
+    createdAt: Optional[str] = None
+
+
+class MergeHistoryRequest(BaseModel):
+    source_client_id: str = Field(min_length=1, max_length=64)
+    local_sessions: list[LocalHistorySession] = Field(default_factory=list, max_length=100)
