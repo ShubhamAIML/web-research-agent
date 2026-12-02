@@ -732,8 +732,8 @@ button {
 
 .composer-card textarea {
   width: 100%;
-  min-height: 92px;
-  max-height: 240px;
+  min-height: 122px;
+  max-height: 260px;
   resize: none;
   border: 0;
   outline: none;
@@ -744,7 +744,11 @@ button {
 }
 
 .composer-card textarea::placeholder {
-  color: var(--muted);
+  color: rgba(196, 205, 230, 0.54);
+}
+
+[data-theme="light"] .composer-card textarea::placeholder {
+  color: rgba(102, 110, 133, 0.5);
 }
 
 .composer-footer {
@@ -857,14 +861,17 @@ button {
   grid-template-columns: 165px 1fr 1fr;
   gap: 10px;
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--border);
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--bg-input-inner);
+  border: 1px solid var(--border);
 }
 
 .filter-field {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .filter-field label {
@@ -876,10 +883,11 @@ button {
 .filter-field select,
 .filter-field input {
   width: 100%;
+  min-width: 0;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: var(--bg-input-inner);
+  background: var(--bg-card);
   color: var(--text);
   font-size: 12px;
   outline: none;
@@ -892,7 +900,35 @@ button {
 
 @media (max-width: 680px) {
   .filter-drawer {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+    padding: 9px 10px;
+    border-radius: 11px;
+  }
+  .filter-field:first-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .filter-field label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .filter-field:first-child select {
+    width: auto;
+    min-width: 132px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .filter-field input {
+    padding: 6px 8px;
+    font-size: 11.5px;
   }
 }
 
@@ -939,26 +975,34 @@ button {
 .suggestions-header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
+  padding: 0 2px;
 }
 
 .suggestions-label {
-  display: inline-block;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.4px;
   color: var(--muted);
+}
+
+.suggestions-spark {
+  color: var(--accent-light);
+  font-size: 11px;
 }
 
 .shuffle-suggestions-btn {
   border: 1px solid var(--border);
   background: var(--bg-input-inner);
-  color: var(--muted);
-  font-size: 10.5px;
+  color: var(--text-secondary);
+  font-size: 11px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
 }
@@ -980,18 +1024,35 @@ button {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   text-align: left;
-  padding: 13px 16px;
-  border-radius: 13px;
+  padding: 12px 14px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-secondary);
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.42;
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+}
+
+.suggestion-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-light);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .suggestion::after {
@@ -1009,6 +1070,10 @@ button {
   color: var(--text-strong);
   transform: translateY(-2px);
   box-shadow: 0 8px 22px rgba(91, 76, 230, 0.12);
+}
+
+.suggestion:hover .suggestion-icon {
+  transform: scale(1.05);
 }
 
 .suggestion:hover::after {
@@ -2408,8 +2473,26 @@ button {
     border-radius: 15px;
   }
   .composer-card textarea {
-    min-height: 74px;
+    min-height: 98px;
     font-size: 14px;
+  }
+  .suggestions {
+    margin-top: 20px;
+  }
+  .suggestion-grid {
+    gap: 7px;
+  }
+  .suggestion {
+    padding: 10px 11px;
+    gap: 9px;
+    border-radius: 11px;
+    font-size: 12px;
+    line-height: 1.38;
+  }
+  .suggestion-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
   }
   .composer-footer {
     flex-wrap: nowrap;

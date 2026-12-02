@@ -316,7 +316,18 @@ function renderRandomSuggestions(count = 4) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "suggestion";
-    btn.textContent = text;
+    btn.dataset.prompt = text;
+
+    const icon = document.createElement("span");
+    icon.className = "suggestion-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+
+    const label = document.createElement("span");
+    label.className = "suggestion-text";
+    label.textContent = text;
+
+    btn.append(icon, label);
     grid.append(btn);
   });
 }
@@ -1955,7 +1966,7 @@ scrollTopBtn.addEventListener("click", () => {
 $("suggestionGrid")?.addEventListener("click", e => {
   const button = e.target.closest(".suggestion");
   if (!button) return;
-  topicInput.value = button.textContent.trim();
+  topicInput.value = (button.dataset.prompt || button.textContent || "").trim();
   autoResizeTextarea();
   topicInput.focus();
 });

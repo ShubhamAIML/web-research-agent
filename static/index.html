@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=26">
+  <link rel="stylesheet" href="/static/style.css?v=27">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
@@ -122,7 +122,7 @@
         <p class="hero-sub">I plan research questions, search the live web, inspect full sources, and synthesize cited reports ready to export.</p>
 
         <div class="composer-card">
-          <textarea id="topic" rows="3" placeholder="Ask anything to research deeply — market trends, tech comparisons, science, policy..."></textarea>
+          <textarea id="topic" rows="4" placeholder="Ask anything to research deeply — market trends, tech comparisons, science, policy..."></textarea>
           <div class="composer-footer">
             <div class="depth-control-group">
               <div class="depth-pills" role="radiogroup" aria-label="Research depth">
@@ -182,7 +182,7 @@
 
         <div class="suggestions">
           <div class="suggestions-header">
-            <span class="suggestions-label">TRY AN EXAMPLE</span>
+            <span class="suggestions-label"><span class="suggestions-spark" aria-hidden="true">✦</span> TRY AN EXAMPLE</span>
             <button type="button" class="shuffle-suggestions-btn" id="shuffleSuggestionsBtn" title="Show different examples">↻ Shuffle</button>
           </div>
           <div class="suggestion-grid" id="suggestionGrid">
@@ -496,6 +496,6 @@
 </div>
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
-<script src="/static/app.js?v=23"></script>
+<script src="/static/app.js?v=27"></script>
 </body>
 </html>

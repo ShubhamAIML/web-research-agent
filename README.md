@@ -23,15 +23,15 @@ An AI-powered deep web research assistant built with **FastAPI**, **Google Gemin
   - Each browser automatically generates a unique `Sync Key` (`X-Client-Id`) saved in `localStorage` and synced to Neon PostgreSQL—reopening the same browser keeps your key and history intact.
   - Built-in **Cross-Device Sync Key** modal + **`i` info guide** explaining key behavior, multi-device union merge (`POST /api/history/merge`), repeat-topic preservation, and key rotation.
   - When applying a Sync Key from another device with **Merge** enabled (default), both devices' histories are **combined (union)** without losing existing sessions—even duplicate topics from separate runs remain preserved individually with timestamps.
-- **History Search, Delete Confirmation & Shareable Links**
-  - Real-time sidebar history search (`?q=...`), lazy pagination (**20** initially + **Load 10 more** up to **100** sessions per Sync Key), skeleton loaders, and an in-app confirmation modal before deleting a session or clearing history.
-  - Generate public read-only **Shareable Report Links** (`/report/{report_id}`) for saved reports.
+- **History Search, Shimmer Loading, Delete Confirmation & Session Persistence**
+  - Real-time sidebar history search (`?q=...`), lazy pagination (**20** initially + **Load 10 more** up to **100** sessions per Sync Key), matching shimmer loading skeletons for both the history list and saved reports, and an in-app confirmation modal before deleting a session or clearing history.
+  - Refreshing the browser automatically restores your active view (Home or the open research report via `sessionStorage`), and saved reports can be shared via read-only `/report/{report_id}` links.
 - **Multi-Format Report Export**
   - Export finished reports via `POST /api/export` or `GET /api/reports/{report_id}?format=...` as **PDF** (`.pdf`), **Word Document** (`.docx`), **Markdown** (`.md`), **Standalone HTML** (`.html`), **Plain Text** (`.txt`), or **Print / Browser Save PDF**.
 - **Built-In Rate Limiting**
   - Protects Gemini and Tavily quotas using a sliding-window IP rate limiter (`app/rate_limit.py`, default **5 research runs/hour**, configurable via environment variables).
-- **Dark & Light Mode + Custom Branding**
-  - Persistent Dark/Light theme switcher, custom vector app logo (`static/logo.svg`), minimal scrollbars, scroll-to-top button, mobile sidebar drawer, and responsive developer footer.
+- **Dark & Light Mode + Adaptive Responsive Design**
+  - Persistent Dark/Light theme switcher, adaptive laptop/desktop layout widths, sticky `Citations & Sources` sidebar, compact mobile filters & composer bar, custom vector app logo (`static/logo.svg`), scroll-to-top button, mobile sidebar drawer, and responsive developer footer.
 
 ---
 
