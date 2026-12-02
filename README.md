@@ -1,5 +1,7 @@
 # Web Research Agent
 
+> **Built from Scratch — Zero Agent Frameworks:** No LangChain, LangGraph, CrewAI, LlamaIndex, or AutoGen. The entire multi-stage agentic pipeline (planning, concurrent web search, adaptive gap analysis, evidence synthesis, citation mapping, and real-time thought/report SSE streaming) is custom-built in pure Python using `asyncio` and the official `google-genai` & `tavily-python` SDKs, paired with a FastAPI backend and a vanilla HTML/CSS/JS frontend.
+
 An AI-powered deep web research assistant built with **FastAPI**, **Google Gemini**, **Tavily Search**, and **Neon PostgreSQL**. It plans research questions, searches the live web concurrently, fills evidence gaps adaptively, streams both its reasoning trace and final report in real time over Server-Sent Events (SSE), syncs and merges research history across devices, and exports citation-backed reports to **PDF**, **Word (`.docx`)**, **Markdown**, **HTML**, and **Plain Text**.
 
 ---
