@@ -6,6 +6,14 @@ An AI-powered deep web research assistant built with **FastAPI**, **Google Gemin
 
 ---
 
+## Video Demo
+
+[![Watch Web Research Agent Demo on YouTube](https://img.youtube.com/vi/_lA60A84-Qc/hqdefault.jpg)](https://youtu.be/_lA60A84-Qc)
+
+Watch the full walkthrough on YouTube: [https://youtu.be/_lA60A84-Qc](https://youtu.be/_lA60A84-Qc)
+
+---
+
 ## Features
 
 - **Claude / ChatGPT-Style Expandable Thinking Trace**
